@@ -1099,6 +1099,18 @@ async function imageToDataUrl(file, maxW = 1200) {
   }
 }
 
+// كل عمود يبدأ عند علامته وينتهي عند بداية العمود التالي، كخلايا الإكسل
+function colRanges(cols) {
+  const list = Object.entries(cols)
+    .map(([k, v]) => ({ k, x: v.x }))
+    .sort((p, q) => p.x - q.x);
+  const out = {};
+  list.forEach((c, i) => {
+    out[c.k] = { l: c.x, r: i + 1 < list.length ? list[i + 1].x : 100 };
+  });
+  return out;
+}
+
 function addRcMarker(ed, label, x, y, key) {
   const m = document.createElement('div');
   m.className = 'rc-marker' + (key.startsWith('col:') || key === 'bottom' ? ' col' : '');
@@ -1120,7 +1132,7 @@ function renderReceiptEditor() {
   $('rc-test').disabled = !rcDraft.image;
 
   const ed = $('rc-editor');
-  ed.querySelectorAll('.rc-marker, .rc-ghost').forEach(n => n.remove());
+  ed.querySelectorAll('.rc-marker, .rc-ghost, .rc-vline').forEach(n => n.remove());
   if (!rcDraft.image) return;
   $('rc-bg').src = rcDraft.image;
   ed.style.width = (rcZoom * 100) + '%';
@@ -1130,14 +1142,26 @@ function renderReceiptEditor() {
   RC_ROW_COLS.forEach(c => addRcMarker(ed, c.label, p.cols[c.key].x, p.itemsY, 'col:' + c.key));
   addRcMarker(ed, 'نهاية الجدول', 1, p.itemsBottom, 'bottom');
 
-  // ثلاثة صفوف تجريبية توضح مكان المنتجات
+  // خطوط الأعمدة لتوضيح حدود كل خلية
+  const R = colRanges(p.cols);
+  RC_ROW_COLS.forEach(c => {
+    const v = document.createElement('div');
+    v.className = 'rc-vline';
+    v.style.left = R[c.key].l + '%';
+    v.style.top = p.itemsY + '%';
+    v.style.height = (p.itemsBottom - p.itemsY) + '%';
+    ed.appendChild(v);
+  });
+
+  // ثلاثة صفوف تجريبية توضح مكان المنتجات داخل خلاياها
   for (let row = 0; row < 3; row++) {
     const top = p.itemsY + row * rcDraft.rowH;
     RC_ROW_COLS.forEach(c => {
       const g = document.createElement('div');
       g.className = 'rc-ghost';
       g.textContent = c.sample;
-      g.style.left = p.cols[c.key].x + '%';
+      g.style.left = R[c.key].l + '%';
+      g.style.width = (R[c.key].r - R[c.key].l) + '%';
       g.style.top = top + '%';
       ed.appendChild(g);
     });
@@ -1261,6 +1285,7 @@ function testReceipt() {
 function buildReceiptPages(inv, tpl, ratio) {
   const p = tpl.pos;
   const c = p.cols;
+  const R = colRanges(p.cols);
   const at = (x, y, text) => `<div class="rc-field" style="left:${x}%;top:${y}%">${esc(text)}</div>`;
   const put = (key, text) => at(p[key].x, p[key].y, text);
   const tick = (cond, key) => (cond ? put(key, '✔') : '');
@@ -1294,14 +1319,16 @@ function buildReceiptPages(inv, tpl, ratio) {
   let html = '';
   for (let pg = 0; pg < pageCount; pg++) {
     const slice = inv.items.slice(pg * cap, (pg + 1) * cap);
+    const cell = (key, top, text) =>
+      `<div class="rc-cell" style="left:${R[key].l}%;width:${R[key].r - R[key].l}%;top:${top}%;height:${tpl.rowH}%"><span>${esc(text)}</span></div>`;
     const rows = slice.map((it, i) => {
       const top = p.itemsY + i * tpl.rowH;
-      return at(c.idx.x, top, pg * cap + i + 1)
-        + at(c.name.x, top, it.name)
-        + at(c.details.x, top, it.unit || '')
-        + at(c.qty.x, top, num(it.qty))
-        + at(c.price.x, top, RC_NUM(it.unitPrice))
-        + at(c.sum.x, top, RC_NUM(num(it.unitPrice) * num(it.qty)));
+      return cell('idx', top, pg * cap + i + 1)
+        + cell('name', top, it.name)
+        + cell('details', top, it.unit || '')
+        + cell('qty', top, num(it.qty))
+        + cell('price', top, RC_NUM(it.unitPrice))
+        + cell('sum', top, RC_NUM(num(it.unitPrice) * num(it.qty)));
     }).join('');
     const last = pg === pageCount - 1;
     const totals = last
@@ -1316,6 +1343,25 @@ function buildReceiptPages(inv, tpl, ratio) {
 }
 
 // ينتظر تحميل الصورة قبل الطباعة، حتى لا تتجمع الحقول في أعلى الصفحة
+// يصغّر خط كل خلية حتى يدخل النص داخل عرضها، كما يفعل الإكسل
+function fitCells(tpl) {
+  const pa = $('print-area');
+  const prev = pa.getAttribute('style');
+  Object.assign(pa.style, { display: 'block', position: 'absolute', left: '-10000px', top: '0', width: '900px', visibility: 'hidden' });
+  const min = tpl.fontSize * 0.5;
+  pa.querySelectorAll('.rc-cell span').forEach(span => {
+    const cell = span.parentElement;
+    let size = tpl.fontSize;
+    span.style.fontSize = size + 'cqw';
+    while (span.getBoundingClientRect().width > cell.getBoundingClientRect().width - 4 && size > min) {
+      size = Math.round((size - 0.1) * 10) / 10;
+      span.style.fontSize = size + 'cqw';
+    }
+  });
+  if (prev) pa.setAttribute('style', prev);
+  else pa.removeAttribute('style');
+}
+
 function printReceipt(inv, tpl = state.receipt) {
   if (!tpl?.image) return false;
   const im = new Image();
@@ -1324,6 +1370,7 @@ function printReceipt(inv, tpl = state.receipt) {
       ? `${im.naturalWidth} / ${im.naturalHeight}`
       : '1 / 1.414';
     $('print-area').innerHTML = buildReceiptPages(inv, tpl, ratio);
+    fitCells(tpl);
     const imgs = [...$('print-area').querySelectorAll('img')];
     Promise.all(imgs.map(i => i.decode().catch(() => {}))).then(() => window.print());
   };

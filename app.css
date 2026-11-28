@@ -428,3 +428,14 @@ body.wholesale-theme .retail-price { color: #93c5fd; }
 .suggest button small { color: var(--muted); direction: ltr; }
 body.wholesale-theme .suggest { background: #1e293b; border-color: #334155; }
 body.wholesale-theme .suggest button:hover { background: #273449; }
+
+/* خلايا الجدول في الوصل (مثل الإكسل) */
+.rc-cell {
+  position: absolute; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; box-sizing: border-box; padding: 0 2px; color: #000;
+}
+.rc-cell span { white-space: nowrap; line-height: 1; font-size: var(--fs); }
+.rc-vline {
+  position: absolute; width: 0; border-left: 1px dashed rgba(234, 88, 12, 0.8); pointer-events: none;
+}
+.rc-ghost { text-align: center; overflow: hidden; }
