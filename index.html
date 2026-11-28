@@ -329,16 +329,16 @@
       <label>الوحدة<input id="prod-unit" value="قطعة" required></label>
       <label>الكمية بالمخزن<input id="prod-stock" type="number" min="0" value="0" required></label>
     </div>
-    <div class="grid3">
+    <div class="grid2">
       <label>سعر الشراء<input id="prod-cost" type="number" min="0" required></label>
       <label>سعر المفرد<input id="prod-retail" type="number" min="0" required></label>
-      <label>سعر البيع بالجملة<input id="prod-wholesale" type="number" min="0" required></label>
     </div>
     <fieldset class="wholesale-box">
       <legend>إعدادات الجملة</legend>
-      <div class="grid2">
-        <label>نوع وحدة الجملة<input id="prod-wunit" list="wunit-list" placeholder="علبة، كرتون، صندوق..."></label>
+      <div class="grid3">
+        <label>نوع وحدة الجملة<input id="prod-wunit" list="wunit-list" placeholder="علبة، كرتون..."></label>
         <label>سعر شراء الجملة<input id="prod-wcost" type="number" min="0"></label>
+        <label>سعر البيع بالجملة<input id="prod-wholesale" type="number" min="0" required></label>
       </div>
       <datalist id="wunit-list">
         <option value="علبة"></option>
