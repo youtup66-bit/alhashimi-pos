@@ -62,6 +62,7 @@ function normalize(p) {
     purchases: arr(p.purchases),
     returns: arr(p.returns),
     payments: arr(p.payments),
+    receipt: p.receipt || null,
   };
 }
 
@@ -113,7 +114,10 @@ function showTab(name) {
   document.querySelectorAll('.tab-content').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + name));
   updateMainModeButtons();
   renderAll();
-  if (name === 'settings') showStorage();
+  if (name === 'settings') {
+    showStorage();
+    renderReceiptEditor();
+  }
 }
 
 // زرّا "مفرد" و"جملة" في الشريط يظهران نشطين فقط داخل شاشة البيع
@@ -768,6 +772,8 @@ function renderInvoices() {
 }
 
 function printInvoice(inv) {
+  // إذا وُجد قالب وصل نطبع عليه، وإلا نطبع الفاتورة العادية
+  if (printReceipt(inv)) return;
   const subtotal = inv.items.reduce((s, i) => s + num(i.unitPrice) * num(i.qty), 0);
   const rows = inv.items.map((i, n) => `
     <tr>
@@ -830,6 +836,243 @@ function renderReports() {
   $('rep-stock').textContent = fmt(stock);
   $('rep-outstanding').textContent = fmt(outstanding);
   $('rep-collected').textContent = fmt(collected);
+}
+
+/* ================= قالب الوصل ================= */
+const RC_FIELDS = [
+  { key: 'invoiceNo', label: 'رقم الفاتورة', sample: 'R-0001' },
+  { key: 'customer', label: 'اسم الزبون', sample: 'اسم الزبون' },
+  { key: 'date', label: 'التاريخ', sample: '28/11/2026' },
+  { key: 'subtotal', label: 'المجموع الفرعي', sample: '10,000' },
+  { key: 'discount', label: 'الخصم', sample: '0' },
+  { key: 'delivery', label: 'أجور النقل', sample: '0' },
+  { key: 'total', label: 'الإجمالي', sample: '10,000' },
+];
+const RC_COLS = [
+  { key: 'name', label: 'اسم المادة', sample: 'مادة تجريبية' },
+  { key: 'qty', label: 'الكمية', sample: '2' },
+  { key: 'price', label: 'السعر', sample: '1,000' },
+  { key: 'sum', label: 'المجموع', sample: '2,000' },
+];
+const RC_DEFAULT_POS = {
+  invoiceNo: { x: 70, y: 10 },
+  customer: { x: 12, y: 18 },
+  date: { x: 70, y: 18 },
+  items: { y: 35, cols: { name: { x: 8 }, qty: { x: 55 }, price: { x: 70 }, sum: { x: 85 } } },
+  subtotal: { x: 70, y: 70 },
+  discount: { x: 70, y: 75 },
+  delivery: { x: 70, y: 80 },
+  total: { x: 70, y: 86 },
+};
+
+function mergeReceipt(r) {
+  const src = r || {};
+  const pos = clone(RC_DEFAULT_POS);
+  if (src.pos) {
+    for (const k of Object.keys(pos)) {
+      if (k === 'items') {
+        pos.items.y = src.pos.items?.y ?? pos.items.y;
+        for (const c of RC_COLS) {
+          pos.items.cols[c.key] = { x: src.pos.items?.cols?.[c.key]?.x ?? pos.items.cols[c.key].x };
+        }
+      } else if (src.pos[k]) {
+        pos[k] = { x: src.pos[k].x, y: src.pos[k].y };
+      }
+    }
+  }
+  return { image: null, fontSize: 2.2, rowH: 3.5, ...src, pos };
+}
+
+let rcDraft = mergeReceipt(state.receipt);
+let rcDrag = null;
+const RC_NUM = n => num(n).toLocaleString('en-US');
+const clampPct = v => Math.min(100, Math.max(0, v));
+const round1 = v => Math.round(v * 10) / 10;
+
+// تصغير الصورة وحفظها بصيغة JPEG حتى لا تثقل التخزين
+async function imageToDataUrl(file, maxW = 1100) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = url;
+    });
+    const scale = Math.min(1, maxW / img.width);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale);
+    c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function addRcMarker(ed, label, x, y, key) {
+  const m = document.createElement('div');
+  m.className = 'rc-marker' + (key.startsWith('col:') ? ' col' : '');
+  m.dataset.key = key;
+  m.textContent = label;
+  m.style.left = x + '%';
+  m.style.top = y + '%';
+  ed.appendChild(m);
+}
+
+function renderReceiptEditor() {
+  const ed = $('rc-editor');
+  ed.querySelectorAll('.rc-marker, .rc-ghost').forEach(n => n.remove());
+  if (!rcDraft.image) {
+    ed.classList.add('hidden');
+    return;
+  }
+  ed.classList.remove('hidden');
+  $('rc-bg').src = rcDraft.image;
+  const p = rcDraft.pos;
+  RC_FIELDS.forEach(f => addRcMarker(ed, f.label, p[f.key].x, p[f.key].y, f.key));
+  RC_COLS.forEach(c => addRcMarker(ed, c.label, p.items.cols[c.key].x, p.items.y, 'col:' + c.key));
+  // ثلاثة صفوف تجريبية لإظهار مكان المنتجات
+  for (let row = 0; row < 3; row++) {
+    const top = p.items.y + row * rcDraft.rowH;
+    RC_COLS.forEach(c => {
+      const g = document.createElement('div');
+      g.className = 'rc-ghost';
+      g.textContent = c.sample;
+      g.style.left = p.items.cols[c.key].x + '%';
+      g.style.top = top + '%';
+      ed.appendChild(g);
+    });
+  }
+  $('rc-font').value = rcDraft.fontSize;
+  $('rc-rowh').value = rcDraft.rowH;
+}
+
+function setRcPos(key, x, y) {
+  const p = rcDraft.pos;
+  if (key.startsWith('col:')) {
+    p.items.cols[key.slice(4)].x = round1(x);
+    p.items.y = round1(y);
+  } else {
+    p[key] = { x: round1(x), y: round1(y) };
+  }
+}
+
+function bindReceiptEditor() {
+  const ed = $('rc-editor');
+  ed.addEventListener('pointerdown', e => {
+    const m = e.target.closest('.rc-marker');
+    if (!m) return;
+    rcDrag = { key: m.dataset.key, el: m };
+    m.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  ed.addEventListener('pointermove', e => {
+    if (!rcDrag) return;
+    const r = ed.getBoundingClientRect();
+    rcDrag.x = clampPct((e.clientX - r.left) / r.width * 100);
+    rcDrag.y = clampPct((e.clientY - r.top) / r.height * 100);
+    rcDrag.el.style.left = rcDrag.x + '%';
+    rcDrag.el.style.top = rcDrag.y + '%';
+  });
+  const end = () => {
+    if (!rcDrag) return;
+    if (rcDrag.x !== undefined) setRcPos(rcDrag.key, rcDrag.x, rcDrag.y);
+    rcDrag = null;
+    renderReceiptEditor();
+  };
+  ed.addEventListener('pointerup', end);
+  ed.addEventListener('pointercancel', end);
+}
+
+function readRcInputs() {
+  rcDraft.fontSize = num($('rc-font').value) || 2.2;
+  rcDraft.rowH = num($('rc-rowh').value) || 3.5;
+}
+
+async function onReceiptFile(e) {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    rcDraft.image = await imageToDataUrl(file);
+    renderReceiptEditor();
+    toast('تم رفع صورة الوصل — اسحب الحقول إلى أماكنها');
+  } catch {
+    toast('تعذر قراءة الصورة', 'error');
+  }
+}
+
+function saveReceipt() {
+  readRcInputs();
+  state.receipt = clone(rcDraft);
+  save();
+  toast('تم حفظ قالب الوصل');
+}
+
+function clearReceipt() {
+  if (!confirm('حذف قالب الوصل؟ ستعود الطباعة إلى الفاتورة العادية.')) return;
+  rcDraft = mergeReceipt(null);
+  state.receipt = null;
+  save();
+  renderReceiptEditor();
+  toast('تم حذف القالب');
+}
+
+function sampleInvoice() {
+  return {
+    id: 'R-0000',
+    at: new Date().toISOString(),
+    customerName: 'زبون تجريبي',
+    paymentType: 'cash',
+    mode: 'retail',
+    items: [
+      { name: 'مادة تجريبية', qty: 2, unit: 'قطعة', unitPrice: 1000 },
+      { name: 'مادة تجريبية ثانية', qty: 1, unit: 'كيس', unitPrice: 8000 },
+    ],
+    subtotal: 10000,
+    discount: 0,
+    delivery: 0,
+    total: 10000,
+    profit: 0,
+  };
+}
+
+function testReceipt() {
+  if (!rcDraft.image) return toast('ارفع صورة الوصل أولاً', 'error');
+  readRcInputs();
+  printReceipt(sampleInvoice(), rcDraft);
+}
+
+// يملأ الوصل بالبيانات ثم يفتح نافذة الطباعة
+function printReceipt(inv, tpl = state.receipt) {
+  if (!tpl?.image) return false;
+  const p = tpl.pos;
+  const cols = p.items.cols;
+  const at = (x, y, text) => `<div class="rc-field" style="left:${x}%;top:${y}%">${esc(text)}</div>`;
+  const dateText = inv.at ? new Date(inv.at).toLocaleDateString('en-GB') : (inv.date || '');
+  const rows = inv.items.map((it, i) => {
+    const top = p.items.y + i * tpl.rowH;
+    return at(cols.name.x, top, it.name)
+      + at(cols.qty.x, top, `${num(it.qty)} ${it.unit || ''}`)
+      + at(cols.price.x, top, RC_NUM(it.unitPrice))
+      + at(cols.sum.x, top, RC_NUM(num(it.unitPrice) * num(it.qty)));
+  }).join('');
+  const subtotal = inv.items.reduce((s, i) => s + num(i.unitPrice) * num(i.qty), 0);
+  $('print-area').innerHTML = `
+    <div class="rc-print" style="--fs:${tpl.fontSize}cqw">
+      <img src="${tpl.image}" alt="">
+      ${at(p.invoiceNo.x, p.invoiceNo.y, inv.id)}
+      ${at(p.customer.x, p.customer.y, inv.customerName)}
+      ${at(p.date.x, p.date.y, dateText)}
+      ${rows}
+      ${at(p.subtotal.x, p.subtotal.y, RC_NUM(subtotal))}
+      ${at(p.discount.x, p.discount.y, RC_NUM(inv.discount))}
+      ${at(p.delivery.x, p.delivery.y, RC_NUM(inv.delivery))}
+      ${at(p.total.x, p.total.y, RC_NUM(inv.total))}
+    </div>`;
+  window.print();
+  return true;
 }
 
 /* ================= الإعدادات والنسخ الاحتياطي ================= */
@@ -1011,6 +1254,11 @@ updateModeUI();
 applyDesktopView(localStorage.getItem('alhashimi_desktop_view') === '1');
 $('desktop-btn').addEventListener('click', () => applyDesktopView(!document.body.classList.contains('desktop-view')));
 $('update-btn').addEventListener('click', applyUpdate);
+$('rc-file').addEventListener('change', onReceiptFile);
+$('rc-save').addEventListener('click', saveReceipt);
+$('rc-clear').addEventListener('click', clearReceipt);
+$('rc-test').addEventListener('click', testReceipt);
+bindReceiptEditor();
 showTab('pos');
 
 if (navigator.storage?.persist) {

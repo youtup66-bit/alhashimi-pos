@@ -227,6 +227,24 @@
       <p id="storage-info" class="muted"></p>
       <p id="persist-info" class="muted"></p>
     </div>
+    <div class="card">
+      <h2>قالب الوصل</h2>
+      <p class="muted">ارفع صورة الوصل الفارغة، ثم اسحب الحقول إلى أماكنها على الصورة. عند الطباعة تُملأ البيانات تلقائياً.</p>
+      <div class="row">
+        <label class="btn primary">رفع صورة الوصل<input id="rc-file" type="file" accept="image/*" hidden></label>
+        <button id="rc-test" class="btn" type="button">طباعة تجريبية</button>
+      </div>
+      <div id="rc-editor" class="rc-editor hidden"><img id="rc-bg" alt=""></div>
+      <div class="grid2">
+        <label>حجم الخط (%)<input id="rc-font" type="number" step="0.1" min="1" max="6"></label>
+        <label>ارتفاع سطر المنتج (%)<input id="rc-rowh" type="number" step="0.1" min="1" max="20"></label>
+      </div>
+      <div class="row">
+        <button id="rc-save" class="btn primary" type="button">حفظ القالب</button>
+        <button id="rc-clear" class="btn danger" type="button">حذف القالب</button>
+      </div>
+      <small>كل حقل يُحفظ كنسبة مئوية من أبعاد الصورة، فيبقى في مكانه مهما تغيّر حجم الورق.</small>
+    </div>
   </section>
 
 </main>
