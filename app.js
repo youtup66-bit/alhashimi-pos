@@ -915,6 +915,8 @@ function openProduct(id = null, barcode = '') {
   $('prod-cost').value = p?.cost ?? '';
   $('prod-retail').value = p?.retailPrice ?? '';
   $('prod-wholesale').value = p?.wholesalePrice ?? '';
+  $('prod-wunit').value = p?.wholesaleUnit ?? '';
+  $('prod-wcost').value = p?.wholesaleCost ?? '';
   $('prod-expiry').value = p?.expiry ?? '';
   $('prod-min').value = p?.minStock ?? '';
   openModal('product-modal');
@@ -936,6 +938,8 @@ function saveProduct(e) {
     cost: num($('prod-cost').value),
     retailPrice: num($('prod-retail').value),
     wholesalePrice: num($('prod-wholesale').value),
+    wholesaleCost: num($('prod-wcost').value),
+    wholesaleUnit: $('prod-wunit').value.trim(),
     expiry: $('prod-expiry').value || '',
     minStock: num($('prod-min').value),
   };

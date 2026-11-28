@@ -332,8 +332,23 @@
     <div class="grid3">
       <label>سعر الشراء<input id="prod-cost" type="number" min="0" required></label>
       <label>سعر المفرد<input id="prod-retail" type="number" min="0" required></label>
-      <label>سعر الجملة<input id="prod-wholesale" type="number" min="0" required></label>
+      <label>سعر البيع بالجملة<input id="prod-wholesale" type="number" min="0" required></label>
     </div>
+    <fieldset class="wholesale-box">
+      <legend>إعدادات الجملة</legend>
+      <div class="grid2">
+        <label>نوع وحدة الجملة<input id="prod-wunit" list="wunit-list" placeholder="علبة، كرتون، صندوق..."></label>
+        <label>سعر شراء الجملة<input id="prod-wcost" type="number" min="0"></label>
+      </div>
+      <datalist id="wunit-list">
+        <option value="علبة"></option>
+        <option value="كرتون"></option>
+        <option value="صندوق"></option>
+        <option value="كيس"></option>
+        <option value="لفة"></option>
+        <option value="طن"></option>
+      </datalist>
+    </fieldset>
     <label>تاريخ الانتهاء (اختياري)<input id="prod-expiry" type="date"></label>
     <label>الحد الأدنى للمخزون (اختياري)<input id="prod-min" type="number" min="0"></label>
     <button class="btn primary" type="submit">حفظ المادة</button>
