@@ -1175,49 +1175,64 @@ function printReceipt(inv, tpl = state.receipt) {
   return true;
 }
 
-// يحافظ على نقطة المنتصف المرئية عند تغيير التكبير
-function setRcZoom(z) {
-  const sc = $('rc-editor').parentElement;
+// يكبّر أو يصغّر حول نقطة معينة (منتصف الإصبعين) ويُبقي النقطة تحت الإصبع في مكانها
+function setRcZoom(z, mx, my) {
+  const ed = $('rc-editor');
+  const sc = ed.parentElement;
   const nz = Math.min(4, Math.max(0.5, z));
-  if (nz === rcZoom) return;
-  const ratio = sc.scrollWidth ? (sc.scrollLeft + sc.clientWidth / 2) / sc.scrollWidth : 0.5;
-  rcZoom = nz;
-  renderReceiptEditor();
-  sc.scrollLeft = ratio * sc.scrollWidth - sc.clientWidth / 2;
+  const sr = sc.getBoundingClientRect();
+  if (mx === undefined) {
+    mx = sr.left + sc.clientWidth / 2;
+    my = sr.top + sc.clientHeight / 2;
+  }
+  const r0 = ed.getBoundingClientRect();
+  const fx = r0.width ? (mx - r0.left) / r0.width : 0.5;
+  const fy = r0.height ? (my - r0.top) / r0.height : 0.5;
+  if (nz !== rcZoom) {
+    rcZoom = nz;
+    renderReceiptEditor();
+  }
+  const r1 = ed.getBoundingClientRect();
+  sc.scrollLeft += r1.left - (mx - fx * r1.width);
+  sc.scrollTop += r1.top - (my - fy * r1.height);
 }
 
-// تكبير وتصغير بإصبعين، كما في صور الهاتف
+// إصبع واحد يحرك الصورة، وإصبعان يكبّران ويحركان معاً حسب منتصفهما
 function bindRcPinch() {
   const sc = $('rc-editor').parentElement;
   const pts = new Map();
-  let startDist = 0;
+  let startDist = 1;
   let startZoom = 1;
   const dist = () => {
     const [p, q] = [...pts.values()];
-    return Math.hypot(p.x - q.x, p.y - q.y);
+    return Math.hypot(p.x - q.x, p.y - q.y) || 1;
+  };
+  const mid = () => {
+    const [p, q] = [...pts.values()];
+    return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
   };
   sc.addEventListener('pointerdown', e => {
     if (e.target.closest('.rc-marker')) return;
+    sc.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 2) {
-      startDist = dist() || 1;
+      startDist = dist();
       startZoom = rcZoom;
     }
   });
   sc.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId)) return;
+    const prev = pts.get(e.pointerId);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pts.size === 2) {
-      setRcZoom(startZoom * dist() / startDist);
+    if (pts.size === 1) {
+      sc.scrollLeft -= e.clientX - prev.x;
+      sc.scrollTop -= e.clientY - prev.y;
+    } else if (pts.size === 2) {
+      const m = mid();
+      setRcZoom(startZoom * dist() / startDist, m.x, m.y);
     }
   });
-  const up = e => {
-    pts.delete(e.pointerId);
-    if (pts.size === 2) {
-      startDist = dist() || 1;
-      startZoom = rcZoom;
-    }
-  };
+  const up = e => pts.delete(e.pointerId);
   sc.addEventListener('pointerup', up);
   sc.addEventListener('pointercancel', up);
 }
