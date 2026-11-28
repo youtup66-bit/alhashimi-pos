@@ -1,11 +1,16 @@
 // الإصدار: غيّر الرقم عند تحديث الملفات لإجبار المتصفح على تحميلها من جديد
-const CACHE = 'alhashimi-pos-v7';
+const CACHE = 'alhashimi-pos-v8';
 const SHELL = ['./', './index.html', './app.css', './app.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE).then(cache => cache.addAll(SHELL))
   );
+});
+
+// لا ننشّط النسخة الجديدة إلا عندما يطلب المستخدم ذلك من زر التحديث
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {

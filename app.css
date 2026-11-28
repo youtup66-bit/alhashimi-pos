@@ -239,6 +239,22 @@ tbody tr:hover { background: #fafafa; }
   border-radius: 10px; pointer-events: none;
 }
 
+/* أزرار الشريط العلوي */
+.top-actions { display: flex; gap: 8px; align-items: center; }
+
+/* عرض سطح المكتب على أي جهاز */
+body.desktop-view main { max-width: 1600px; }
+body.desktop-view .grid-pos { grid-template-columns: minmax(0, 1fr) 420px; align-items: start; }
+body.desktop-view .grid-products { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+body.desktop-view .topbar .tabs { flex-wrap: wrap; overflow: visible; }
+
+/* إشعار التحديث */
+.update-banner {
+  position: fixed; bottom: 18px; right: 18px; z-index: 70;
+  background: var(--navy); color: #fff; border-radius: 14px; padding: 12px 14px;
+  display: flex; gap: 12px; align-items: center; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.35);
+}
+
 /* الإشعارات */
 .toast {
   position: fixed; bottom: 18px; left: 18px; padding: 12px 18px; border-radius: 12px;

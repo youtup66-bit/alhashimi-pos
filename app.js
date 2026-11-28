@@ -987,6 +987,9 @@ function bindEvents() {
 /* ================= التشغيل ================= */
 bindEvents();
 updateModeUI();
+applyDesktopView(localStorage.getItem('alhashimi_desktop_view') === '1');
+$('desktop-btn').addEventListener('click', () => applyDesktopView(!document.body.classList.contains('desktop-view')));
+$('update-btn').addEventListener('click', applyUpdate);
 showTab('pos');
 
 if (navigator.storage?.persist) {
@@ -997,8 +1000,48 @@ if (navigator.storage?.persist) {
   });
 }
 
+/* ================= التحديثات ================= */
+let waitingReg = null;
+let updateRequested = false;
+
+function showUpdateBanner(reg) {
+  waitingReg = reg;
+  $('update-banner').classList.remove('hidden');
+}
+
+function applyUpdate() {
+  if (!waitingReg?.waiting) return;
+  updateRequested = true;
+  waitingReg.waiting.postMessage({ type: 'SKIP_WAITING' });
+}
+
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(err => console.error('SW failed', err));
+  // نعيد تحميل الصفحة فقط عندما يضغط المستخدم على "تحديث الآن"
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (updateRequested) window.location.reload();
   });
+
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js');
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg);
+      reg.addEventListener('updatefound', () => {
+        const worker = reg.installing;
+        worker?.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner(reg);
+        });
+      });
+      // فحص التحديثات كل ساعة أثناء فتح التطبيق
+      setInterval(() => reg.update(), 60 * 60 * 1000);
+    } catch (err) {
+      console.error('SW failed', err);
+    }
+  });
+}
+
+/* ================= عرض سطح المكتب ================= */
+function applyDesktopView(on) {
+  document.body.classList.toggle('desktop-view', on);
+  $('desktop-btn').textContent = on ? '📱 عرض الجوال' : '🖥 عرض سطح المكتب';
+  try { localStorage.setItem('alhashimi_desktop_view', on ? '1' : '0'); } catch { /* ignore */ }
 }

@@ -31,7 +31,10 @@
     <button class="tab-btn" data-tab="reports">التقارير</button>
     <button class="tab-btn" data-tab="settings">الإعدادات</button>
   </nav>
-  <button id="install-btn" class="btn primary small hidden">تثبيت التطبيق</button>
+  <div class="top-actions">
+    <button id="desktop-btn" class="btn small ghost" type="button">🖥 عرض سطح المكتب</button>
+    <button id="install-btn" class="btn primary small hidden" type="button">تثبيت التطبيق</button>
+  </div>
 </header>
 
 <main>
@@ -286,6 +289,10 @@
 
 <datalist id="all-customers"></datalist>
 <div id="print-area"></div>
+<div id="update-banner" class="update-banner hidden">
+  <span>يتوفر تحديث جديد للتطبيق</span>
+  <button id="update-btn" class="btn primary small" type="button">تحديث الآن</button>
+</div>
 <div id="toast" class="toast hidden"></div>
 
 <script src="app.js"></script>
