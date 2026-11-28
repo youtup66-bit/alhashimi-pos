@@ -63,6 +63,7 @@ function normalize(p) {
     returns: arr(p.returns),
     payments: arr(p.payments),
     receipt: p.receipt || null,
+    customers: arr(p.customers),
   };
 }
 
@@ -280,20 +281,31 @@ function updateTotals() {
   $('grand-total').textContent = fmt(t.total);
 }
 
-// يبحث عن زبون سابق بالاسم أو رقم الهاتف من فواتيره السابقة
+// تطبيع الاسم: يتجاهل الهمزات والتاء المربوطة والتشكيل والمسافات الزائدة
+const normName = s => String(s || '')
+  .replace(/[\u064B-\u0652]/g, '')
+  .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+  .replace(/\s+/g, ' ').trim().toLowerCase();
+const normPhone = s => String(s || '').replace(/\D/g, '');
+
+// يبحث عن زبون سابق من سجل الزبائن المحفوظ ومن فواتيره
 function customerSummary(name, phone) {
-  const n = (name || '').trim().toLowerCase();
-  const ph = (phone || '').replace(/\D/g, '');
+  const n = normName(name);
+  const ph = normPhone(phone);
   if (!n && ph.length < 7) return null;
-  const matches = state.invoices.filter(i =>
-    (n && (i.customerName || '').trim().toLowerCase() === n) ||
-    (ph.length >= 7 && (i.phone || '').replace(/\D/g, '') === ph));
-  if (!matches.length) return null;
-  // الفواتير الأحدث في البداية
+  const byName = x => n && normName(x) === n;
+  const byPhone = x => ph.length >= 7 && normPhone(x) === ph;
+  const invs = state.invoices.filter(i => byName(i.customerName) || byPhone(i.phone));
+  const rec = (state.customers || []).find(c => byName(c.name) || byPhone(c.phone));
+  if (!invs.length && !rec) return null;
+  const latest = invs[0];
   return {
-    latest: matches[0],
-    count: matches.length,
-    total: matches.reduce((s, i) => s + num(i.total), 0),
+    name: rec?.name || latest?.customerName || '',
+    phone: rec?.phone || latest?.phone || '',
+    address: rec?.address || latest?.address || '',
+    count: invs.length,
+    total: invs.reduce((s, i) => s + num(i.total), 0),
+    latestId: latest?.id,
   };
 }
 
@@ -308,10 +320,12 @@ function applyCustomerLookup() {
     return;
   }
   // نملأ الحقول الفارغة فقط، فلا نغيّر ما كتبه المستخدم
-  if (!nameEl.value.trim()) nameEl.value = s.latest.customerName || '';
-  if (!phoneEl.value.trim()) phoneEl.value = s.latest.phone || '';
-  if (!addrEl.value.trim()) addrEl.value = s.latest.address || '';
-  hint.textContent = `زبون سابق: ${s.count} فاتورة، إجمالي المشتريات ${fmt(s.total)}، آخر فاتورة ${s.latest.id}`;
+  if (!nameEl.value.trim()) nameEl.value = s.name;
+  if (!phoneEl.value.trim()) phoneEl.value = s.phone;
+  if (!addrEl.value.trim()) addrEl.value = s.address;
+  hint.textContent = s.count
+    ? `زبون سابق: ${s.count} فاتورة، إجمالي المشتريات ${fmt(s.total)}، آخر فاتورة ${s.latestId}`
+    : 'زبون محفوظ: تم ملء بياناته';
 }
 
 function checkout(printAfter = false) {
@@ -352,6 +366,18 @@ function checkout(printAfter = false) {
     profit: t.profit,
   };
 
+  // حفظ بيانات الزبون ليُعرف لاحقاً بالاسم أو الهاتف
+  if (customer !== 'زبون نقدي' && customer !== 'مقاول غير مسمى') {
+    state.customers = state.customers || [];
+    const key = normName(customer);
+    let rec = state.customers.find(c => normName(c.name) === key);
+    if (!rec) {
+      rec = { name: customer };
+      state.customers.push(rec);
+    }
+    if (phone) rec.phone = phone;
+    if (address) rec.address = address;
+  }
   state.invoices.unshift(inv);
   cart = [];
   $('discount').value = 0;
@@ -724,6 +750,7 @@ function savePurchase(e) {
 function customerNames() {
   const set = new Set();
   state.invoices.forEach(i => i.customerName && set.add(i.customerName));
+  (state.customers || []).forEach(c => c.name && set.add(c.name));
   state.payments.forEach(p => p.customer && set.add(p.customer));
   return [...set].sort((a, b) => a.localeCompare(b, 'ar'));
 }
