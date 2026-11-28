@@ -114,6 +114,7 @@ function showTab(name) {
   document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab-content').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + name));
   updateMainModeButtons();
+  applyTheme();
   renderAll();
   if (name === 'settings') {
     showStorage();
@@ -142,12 +143,17 @@ function setMode(mode) {
   renderCart();
 }
 
+// الثيم الداكن يظهر فقط في صفحة البيع عند اختيار الجملة، لا في بقية الصفحات
+function applyTheme() {
+  document.body.classList.toggle('wholesale-theme', currentTab === 'pos' && saleMode === 'wholesale');
+}
+
 function updateModeUI() {
   const wholesale = saleMode === 'wholesale';
   $('mode-retail').classList.toggle('active', !wholesale);
   $('mode-wholesale').classList.toggle('active', wholesale);
   $('invoice-panel').classList.toggle('wholesale', wholesale);
-  document.body.classList.toggle('wholesale-theme', wholesale);
+  applyTheme();
   $('invoice-title').textContent = wholesale ? 'فاتورة بيع جملة' : 'فاتورة بيع مفرد';
   updateMainModeButtons();
   $('checkout').textContent = wholesale ? 'حفظ فاتورة الجملة' : 'حفظ الفاتورة';
@@ -1574,6 +1580,26 @@ function goPage(dir) {
   window.scrollTo({ top: 0 });
 }
 
+// إذا حُرّك شريط الصفحات بالإصبع لا يُعتبر ذلك نقراً على زر
+function guardTabDrag() {
+  const tabs = document.querySelector('.tabs');
+  let sx = 0;
+  let dragged = false;
+  tabs.addEventListener('touchstart', e => {
+    sx = e.touches[0].clientX;
+    dragged = false;
+  }, { passive: true });
+  tabs.addEventListener('touchmove', e => {
+    if (Math.abs(e.touches[0].clientX - sx) > 8) dragged = true;
+  }, { passive: true });
+  tabs.addEventListener('click', e => {
+    if (!dragged) return;
+    dragged = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+}
+
 let swipeStart = null;
 function bindSwipe() {
   const main = document.querySelector('main');
@@ -1662,6 +1688,7 @@ function bindEvents() {
   });
   $('customer-phone').addEventListener('input', applyCustomerLookup);
   bindSwipe();
+  guardTabDrag();
   ['inv-search', 'inv-cat', 'inv-status'].forEach(id => $(id).addEventListener('input', renderInventory));
   $('add-cat-btn').addEventListener('click', addCategory);
   $('product-form').addEventListener('submit', saveProduct);
