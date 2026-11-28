@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="نظام إدارة المخازن ونقاط البيع - الهاشمي للمواد الإنشائية والكهربائية">
+  <title>الهاشمي للمواد الإنشائية والكهربائية</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header class="topbar no-print">
+  <div class="brand">
+    <div class="logo">هـ</div>
+    <div>
+      <h1>الهاشمي للمواد الإنشائية والكهربائية</h1>
+      <p>نظام المخازن ونقاط البيع</p>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="pos">نقطة البيع</button>
+    <button class="tab-btn" data-tab="inventory">المخزون والأقسام</button>
+    <button class="tab-btn" data-tab="purchases">المشتريات</button>
+    <button class="tab-btn" data-tab="contractors">المقاولون والآجل</button>
+    <button class="tab-btn" data-tab="returns">المرتجعات</button>
+    <button class="tab-btn" data-tab="invoices">الفواتير</button>
+    <button class="tab-btn" data-tab="reports">التقارير</button>
+    <button class="tab-btn" data-tab="settings">الإعدادات</button>
+  </nav>
+  <button id="install-btn" class="btn primary small hidden">تثبيت التطبيق</button>
+</header>
+
+<main>
+
+  <!-- نقطة البيع -->
+  <section id="tab-pos" class="tab-content grid-pos">
+    <div class="col">
+      <div class="card">
+        <div class="row">
+          <input id="pos-barcode" class="grow" placeholder="امسح الباركود أو اكتب الرمز واضغط Enter">
+          <button id="open-barcode-btn" class="btn primary">📷 كاميرا</button>
+        </div>
+        <div class="row">
+          <input id="pos-search" class="grow" placeholder="ابحث بالاسم أو الباركود أو القسم...">
+          <select id="pos-cat" style="max-width:200px"></select>
+        </div>
+      </div>
+      <div id="pos-products"></div>
+    </div>
+
+    <div class="col">
+      <div class="card sticky">
+        <div class="row between">
+          <h2>فاتورة جديدة</h2>
+          <div class="seg">
+            <button id="mode-retail" class="seg-btn active">مفرد</button>
+            <button id="mode-wholesale" class="seg-btn">جملة</button>
+          </div>
+        </div>
+        <div class="grid2">
+          <label>نوع الدفع
+            <select id="pay-type">
+              <option value="cash">نقدي</option>
+              <option value="credit">آجل / مقاول</option>
+            </select>
+          </label>
+          <label>المقاول / الزبون
+            <input id="customer" list="all-customers" placeholder="زبون نقدي أو اسم المقاول">
+          </label>
+        </div>
+        <div id="cart" class="cart"></div>
+        <div class="grid2">
+          <label>خصم (د.ع)<input id="discount" type="number" min="0" value="0"></label>
+          <label>أجور نقل / تحميل (د.ع)<input id="delivery" type="number" min="0" value="0"></label>
+        </div>
+        <div class="totals">
+          <div class="kv"><span>المجموع الفرعي</span><b id="sub-total">0 د.ع</b></div>
+          <div class="kv"><span>الربح المتوقع</span><b id="profit-total">0 د.ع</b></div>
+          <div class="kv big"><span>الإجمالي</span><b id="grand-total" class="accent">0 د.ع</b></div>
+        </div>
+        <label class="check"><input type="checkbox" id="print-after"> طباعة الفاتورة بعد الحفظ</label>
+        <div class="row">
+          <button id="clear-cart" class="btn ghost">إفراغ</button>
+          <button id="checkout" class="btn primary grow">إتمام البيع وحفظ الفاتورة</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- المخزون -->
+  <section id="tab-inventory" class="tab-content hidden">
+    <div class="card row between">
+      <div>
+        <h2>المخزون والأقسام</h2>
+        <small>إضافة وتعديل المواد والأقسام</small>
+      </div>
+      <div class="row">
+        <button id="add-cat-btn" class="btn">+ قسم</button>
+        <button id="add-product-btn" class="btn primary">+ مادة</button>
+      </div>
+    </div>
+    <div class="card"><div id="cat-chips" class="chips"></div></div>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>المادة</th><th>الباركود</th><th>القسم</th><th>الرصيد</th>
+            <th>الشراء</th><th>المفرد</th><th>الجملة</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="inv-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- المشتريات -->
+  <section id="tab-purchases" class="tab-content hidden">
+    <div class="card">
+      <h2>تسجيل فاتورة شراء / توريد</h2>
+      <form id="purchase-form" class="grid-form">
+        <input id="purchase-supplier" placeholder="اسم المورد" required>
+        <select id="purchase-product" required></select>
+        <input id="purchase-qty" type="number" min="1" placeholder="الكمية" required>
+        <input id="purchase-cost" type="number" min="0" placeholder="سعر الوحدة (د.ع)" required>
+        <button class="btn primary" type="submit">إضافة للمخزون</button>
+      </form>
+    </div>
+    <div class="card">
+      <h3>سجل المشتريات</h3>
+      <div id="purchases-list" class="list"></div>
+    </div>
+  </section>
+
+  <!-- المقاولون -->
+  <section id="tab-contractors" class="tab-content hidden">
+    <div class="card">
+      <h2>تسديد دفعة من مقاول</h2>
+      <form id="payment-form" class="grid-form">
+        <input id="pay-customer" list="all-customers" placeholder="اسم المقاول" required>
+        <input id="pay-amount" type="number" min="1" placeholder="المبلغ (د.ع)" required>
+        <input id="pay-note" placeholder="ملاحظة (اختياري)">
+        <button class="btn primary" type="submit">تسجيل التسديد</button>
+      </form>
+    </div>
+    <div id="contractors-list" class="cards"></div>
+    <div class="card">
+      <h3>آخر الحركات المالية</h3>
+      <div id="payments-list" class="list"></div>
+    </div>
+  </section>
+
+  <!-- المرتجعات -->
+  <section id="tab-returns" class="tab-content hidden">
+    <div class="card">
+      <h2>تسجيل مرتجع</h2>
+      <form id="return-form" class="grid-form">
+        <select id="return-product" required></select>
+        <input id="return-qty" type="number" min="1" value="1" required>
+        <input id="return-customer" list="all-customers" placeholder="المقاول (اختياري)">
+        <input id="return-amount" type="number" min="0" placeholder="مبلغ المرتجع (د.ع)">
+        <input id="return-reason" placeholder="السبب (اختياري)">
+        <button class="btn warn" type="submit">تأكيد المرتجع</button>
+      </form>
+      <small>المرتجع يعيد الكمية إلى المخزون. إذا حُدد مقاول يُخصم المبلغ من رصيده.</small>
+    </div>
+    <div class="card">
+      <h3>سجل المرتجعات</h3>
+      <div id="returns-list" class="list"></div>
+    </div>
+  </section>
+
+  <!-- الفواتير -->
+  <section id="tab-invoices" class="tab-content hidden">
+    <div class="card">
+      <h2>سجل الفواتير الصادرة</h2>
+      <div id="invoices-list" class="list"></div>
+    </div>
+  </section>
+
+  <!-- التقارير -->
+  <section id="tab-reports" class="tab-content hidden">
+    <div class="card row">
+      <label>من<input id="rep-from" type="date"></label>
+      <label>إلى<input id="rep-to" type="date"></label>
+      <button id="rep-clear" class="btn ghost">كل الفترات</button>
+    </div>
+    <div class="stats">
+      <div class="card stat"><small>إجمالي المبيعات</small><b id="rep-sales" class="accent">0</b></div>
+      <div class="card stat"><small>صافي الأرباح</small><b id="rep-profit" class="good">0</b></div>
+      <div class="card stat"><small>عدد الفواتير</small><b id="rep-count">0</b></div>
+      <div class="card stat"><small>قيمة المخزون الحالية</small><b id="rep-stock">0</b></div>
+      <div class="card stat"><small>ديون المقاولين المستحقة</small><b id="rep-outstanding" class="warn">0</b></div>
+      <div class="card stat"><small>التسديدات المستلمة</small><b id="rep-collected">0</b></div>
+    </div>
+  </section>
+
+  <!-- الإعدادات -->
+  <section id="tab-settings" class="tab-content hidden">
+    <div class="card">
+      <h2>تثبيت التطبيق</h2>
+      <p class="muted">على كمبيوتر (Chrome أو Edge): اضغط «تثبيت التطبيق» أعلى الصفحة، أو من قائمة المتصفح ← تثبيت.</p>
+      <p class="muted">على Android: من قائمة المتصفح ← إضافة إلى الشاشة الرئيسية.</p>
+      <p class="muted">على iPhone (Safari): زر المشاركة ← إضافة إلى الشاشة الرئيسية.</p>
+    </div>
+    <div class="card">
+      <h2>البيانات</h2>
+      <p class="muted">تُحفظ البيانات داخل هذا الجهاز (الكمبيوتر أو الهاتف). انسخ نسخة احتياطية بانتظام.</p>
+      <div class="row">
+        <button id="export-btn" class="btn">تصدير نسخة احتياطية</button>
+        <label class="btn">استيراد نسخة
+          <input id="import-input" type="file" accept="application/json,.json" hidden>
+        </label>
+        <button id="reset-btn" class="btn danger">إعادة ضبط البيانات</button>
+      </div>
+      <p id="storage-info" class="muted"></p>
+      <p id="persist-info" class="muted"></p>
+    </div>
+  </section>
+
+</main>
+
+<!-- نافذة الباركود -->
+<div id="barcode-modal" class="modal hidden">
+  <div class="dialog">
+    <div class="row between">
+      <h2>📷 قراءة الباركود</h2>
+      <button class="icon big" data-close="barcode-modal" type="button">✕</button>
+    </div>
+    <div class="row">
+      <button id="choose-camera" class="btn grow" type="button">📱 كاميرا الهاتف / الكمبيوتر</button>
+      <button id="choose-usb" class="btn grow" type="button">🔌 ماسح USB / يدوي</button>
+    </div>
+    <div id="camera-box" class="camera-box">
+      <div class="row between">
+        <span id="scan-status" class="good">...</span>
+        <button id="toggle-camera" class="btn small danger" type="button">إيقاف</button>
+      </div>
+      <div class="cam">
+        <video id="camera" playsinline muted autoplay></video>
+        <div class="frame"></div>
+      </div>
+      <canvas id="scan-canvas" hidden></canvas>
+    </div>
+    <label>إدخال الرمز يدوياً
+      <div class="row">
+        <input id="manual-barcode" class="grow" placeholder="مثال: 6253803008146">
+        <button id="manual-confirm" class="btn primary" type="button">تأكيد</button>
+      </div>
+    </label>
+  </div>
+</div>
+
+<!-- نافذة المادة -->
+<div id="product-modal" class="modal hidden">
+  <form id="product-form" class="dialog">
+    <div class="row between">
+      <h2 id="product-title">مادة جديدة</h2>
+      <button class="icon big" data-close="product-modal" type="button">✕</button>
+    </div>
+    <input type="hidden" id="prod-id">
+    <label>اسم المادة<input id="prod-name" required></label>
+    <div class="grid2">
+      <label>الباركود<input id="prod-barcode" required></label>
+      <label>القسم<select id="prod-category" required></select></label>
+    </div>
+    <div class="grid2">
+      <label>الوحدة<input id="prod-unit" value="قطعة" required></label>
+      <label>الكمية بالمخزن<input id="prod-stock" type="number" min="0" value="0" required></label>
+    </div>
+    <div class="grid3">
+      <label>سعر الشراء<input id="prod-cost" type="number" min="0" required></label>
+      <label>سعر المفرد<input id="prod-retail" type="number" min="0" required></label>
+      <label>سعر الجملة<input id="prod-wholesale" type="number" min="0" required></label>
+    </div>
+    <button class="btn primary" type="submit">حفظ المادة</button>
+  </form>
+</div>
+
+<datalist id="all-customers"></datalist>
+<div id="print-area"></div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
