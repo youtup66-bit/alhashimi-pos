@@ -137,14 +137,7 @@ function renderPOS() {
     return;
   }
 
-  const groups = {};
-  list.forEach(p => { (groups[p.category] ??= []).push(p); });
-
-  box.innerHTML = Object.entries(groups).map(([cat, items]) => `
-    <section class="card">
-      <h3>${esc(cat)} <small>${items.length} أصناف</small></h3>
-      <div class="grid-products">
-        ${items.map(p => {
+  box.innerHTML = `<div class="grid-products">${list.map(p => {
           const inCart = cart.find(c => c.productId === p.id)?.qty || 0;
           const out = num(p.stock) <= 0;
           const low = !out && num(p.stock) <= 5;
@@ -158,6 +151,7 @@ function renderPOS() {
                 <span class="${stockClass}">${num(p.stock)} ${esc(p.unit)}</span>
               </div>
               <h4>${esc(p.name)}</h4>
+              <small class="cat-tag">${esc(p.category)}</small>
               <div class="price-row">
                 <div>
                   <b class="price">${fmt(unitPrice(p))}</b>
@@ -172,9 +166,7 @@ function renderPOS() {
                 ${inCart ? `في السلة: ${inCart} — ` : ''}+ ${esc(p.unit)}
               </button>
             </article>`;
-        }).join('')}
-      </div>
-    </section>`).join('');
+  }).join('')}</div>`;
 }
 
 function addToCart(id) {
