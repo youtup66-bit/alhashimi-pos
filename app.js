@@ -1175,14 +1175,62 @@ function printReceipt(inv, tpl = state.receipt) {
   return true;
 }
 
+// يحافظ على نقطة المنتصف المرئية عند تغيير التكبير
+function setRcZoom(z) {
+  const sc = $('rc-editor').parentElement;
+  const nz = Math.min(4, Math.max(0.5, z));
+  if (nz === rcZoom) return;
+  const ratio = sc.scrollWidth ? (sc.scrollLeft + sc.clientWidth / 2) / sc.scrollWidth : 0.5;
+  rcZoom = nz;
+  renderReceiptEditor();
+  sc.scrollLeft = ratio * sc.scrollWidth - sc.clientWidth / 2;
+}
+
+// تكبير وتصغير بإصبعين، كما في صور الهاتف
+function bindRcPinch() {
+  const sc = $('rc-editor').parentElement;
+  const pts = new Map();
+  let startDist = 0;
+  let startZoom = 1;
+  const dist = () => {
+    const [p, q] = [...pts.values()];
+    return Math.hypot(p.x - q.x, p.y - q.y);
+  };
+  sc.addEventListener('pointerdown', e => {
+    if (e.target.closest('.rc-marker')) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) {
+      startDist = dist() || 1;
+      startZoom = rcZoom;
+    }
+  });
+  sc.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) {
+      setRcZoom(startZoom * dist() / startDist);
+    }
+  });
+  const up = e => {
+    pts.delete(e.pointerId);
+    if (pts.size === 2) {
+      startDist = dist() || 1;
+      startZoom = rcZoom;
+    }
+  };
+  sc.addEventListener('pointerup', up);
+  sc.addEventListener('pointercancel', up);
+}
+
 function initReceiptUI() {
   $('rc-file').addEventListener('change', onReceiptFile);
   $('rc-open').addEventListener('click', openRcEditor);
   $('rc-save').addEventListener('click', saveReceipt);
   $('rc-clear').addEventListener('click', clearReceipt);
   $('rc-test').addEventListener('click', testReceipt);
-  $('rc-zoom-in').addEventListener('click', () => { rcZoom = Math.min(3, rcZoom + 0.25); renderReceiptEditor(); });
-  $('rc-zoom-out').addEventListener('click', () => { rcZoom = Math.max(0.5, rcZoom - 0.25); renderReceiptEditor(); });
+  $('rc-zoom-in').addEventListener('click', () => setRcZoom(rcZoom + 0.25));
+  $('rc-zoom-out').addEventListener('click', () => setRcZoom(rcZoom - 0.25));
+  bindRcPinch();
   $('rc-cancel').addEventListener('click', () => {
     rcDraft.pos = mergeReceipt(state.receipt).pos;
     closeModal('rc-modal');
