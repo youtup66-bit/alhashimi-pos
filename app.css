@@ -139,7 +139,7 @@ label.check input { width: auto; }
 .group-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px; }
 .group-head span { color: var(--muted); font-size: 12px; font-weight: 600; }
 
-.grid-products { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.grid-products { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
 
 /* بطاقة المنتج */
 .product {

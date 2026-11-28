@@ -314,10 +314,17 @@ async function startCamera() {
 
   setScanStatus('جاري تشغيل الكاميرا...');
   try {
-    const s = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false,
-    });
+    let s;
+    try {
+      s = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+    } catch (err) {
+      // بعض الأجهزة ترفض القيود المحددة، نجرب أبسط إعداد
+      if (err.name !== 'OverconstrainedError') throw err;
+      s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
     // إذا أُغلقت النافذة أثناء الانتظار أوقف الكاميرا فوراً
     if ($('barcode-modal').classList.contains('hidden')) {
       s.getTracks().forEach(t => t.stop());
@@ -329,8 +336,15 @@ async function startCamera() {
     await video.play();
     setScanStatus('وجّه الكاميرا نحو الباركود');
     startScanLoop();
-  } catch {
-    setScanStatus('تعذر الوصول للكاميرا — تأكد من الإذن أو أدخل الرمز يدوياً');
+  } catch (err) {
+    const reasons = {
+      NotAllowedError: 'تم رفض إذن الكاميرا — فعّله من إعدادات الموقع في المتصفح',
+      SecurityError: 'الكاميرا تتطلب اتصالاً آمناً (HTTPS)',
+      NotFoundError: 'لم يتم العثور على كاميرا في هذا الجهاز',
+      NotReadableError: 'الكاميرا مستخدمة من تطبيق آخر',
+    };
+    setScanStatus((reasons[err.name] || 'تعذر تشغيل الكاميرا') + ' — أو أدخل الرمز يدوياً');
+    console.error('Camera error:', err);
   }
 }
 
