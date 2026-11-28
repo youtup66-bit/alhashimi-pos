@@ -118,6 +118,7 @@ function showTab(name) {
   renderAll();
   if (name === 'settings') {
     showStorage();
+    renderExportStatus();
     renderReceiptEditor();
   }
 }
@@ -641,14 +642,81 @@ function rowClass(p) {
   return [expiryStatus(p).cls, lowStock(p) ? 'low' : ''].join(' ').trim();
 }
 
-// تنزيل جدول كملف Excel (صيغة جدول ويب تفتحها Excel بالألوان)
-function downloadXls(filename, tableHtml, title = '') {
-  const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8">
-    <style>td,th{border:1px solid #999;padding:4px;} th{background:#0f172a;color:#fff;}
-    tr.low td{background:#fef9c3;color:#854d0e;}
-    tr.expired td,tr.soon td{background:#fee2e2;color:#991b1b;font-weight:bold;}</style></head>
-    <body dir="rtl"><h3>${esc(title)}</h3>${tableHtml}</body></html>`;
-  const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+// حفظ الملفات في مجلد يختاره المستخدم (متصفحات الكمبيوتر فقط)
+const DIR_DB = 'alhashimi_files';
+const dirSupported = () => typeof window.showDirectoryPicker === 'function';
+
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open(DIR_DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('handles');
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const q = db.transaction('handles').objectStore('handles').get(key);
+    q.onsuccess = () => resolve(q.result);
+    q.onerror = () => reject(q.error);
+  });
+}
+async function idbSet(key, value) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('handles', 'readwrite');
+    tx.objectStore('handles').put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function exportDirIfAllowed() {
+  if (!dirSupported()) return null;
+  try {
+    const dir = await idbGet('exportDir');
+    if (!dir) return null;
+    return (await dir.queryPermission({ mode: 'readwrite' })) === 'granted' ? dir : null;
+  } catch {
+    return null;
+  }
+}
+
+async function renderExportStatus() {
+  const el = $('export-dir-status');
+  if (!el) return;
+  if (!dirSupported()) {
+    el.textContent = 'هذا المتصفح لا يدعم اختيار المجلد. ستُنزَّل الملفات في مجلد التنزيلات.';
+    return;
+  }
+  const dir = await idbGet('exportDir').catch(() => null);
+  el.textContent = dir
+    ? `المجلد الحالي: ${dir.name}`
+    : 'لم يُختر مجلد بعد. ستُنزَّل الملفات في مجلد التنزيلات.';
+}
+
+async function pickExportFolder() {
+  if (!dirSupported()) return toast('هذا المتصفح لا يدعم اختيار المجلد', 'error');
+  try {
+    const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+    await idbSet('exportDir', dir);
+    toast(`تم اختيار المجلد: ${dir.name}`);
+    renderExportStatus();
+  } catch (err) {
+    if (err.name !== 'AbortError') toast('تعذر اختيار المجلد', 'error');
+  }
+}
+
+async function grantExportDir() {
+  const dir = await idbGet('exportDir').catch(() => null);
+  if (!dir) return pickExportFolder();
+  const perm = await dir.requestPermission({ mode: 'readwrite' });
+  toast(perm === 'granted' ? 'تم منح الإذن للمجلد' : 'لم يُمنح الإذن للمجلد', perm === 'granted' ? 'info' : 'error');
+  renderExportStatus();
+}
+
+function fallbackDownload(filename, blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -658,6 +726,34 @@ function downloadXls(filename, tableHtml, title = '') {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   toast(`تم تنزيل الملف: ${filename}. افتحه من مجلد التنزيلات`);
+}
+
+async function saveFile(filename, blob) {
+  const dir = await exportDirIfAllowed();
+  if (dir) {
+    try {
+      const file = await dir.getFileHandle(filename, { create: true });
+      const writable = await file.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      toast(`تم حفظ الملف في مجلد ${dir.name}: ${filename}`);
+      return;
+    } catch {
+      toast('تعذر الحفظ في المجلد المختار، سيُنزَّل الملف بدلاً منه', 'error');
+    }
+  }
+  fallbackDownload(filename, blob);
+}
+
+// تحويل الجدول إلى ملف Excel (صيغة جدول ويب تفتحها Excel بالألوان)
+function downloadXls(filename, tableHtml, title = '') {
+  const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8">
+    <style>td,th{border:1px solid #999;padding:4px;} th{background:#0f172a;color:#fff;}
+    tr.low td{background:#fef9c3;color:#854d0e;}
+    tr.expired td,tr.soon td{background:#fee2e2;color:#991b1b;font-weight:bold;}</style></head>
+    <body dir="rtl"><h3>${esc(title)}</h3>${tableHtml}</body></html>`;
+  const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  saveFile(filename, blob);
 }
 
 function exportInventoryExcel() {
@@ -1844,6 +1940,8 @@ function bindEvents() {
   $('exp-xls-btn').addEventListener('click', exportInventoryExcel);
   $('exp-pdf-btn').addEventListener('click', exportInventoryPdf);
   $('purchase-btn').addEventListener('click', exportPurchaseList);
+  $('pick-dir-btn').addEventListener('click', pickExportFolder);
+  $('grant-dir-btn').addEventListener('click', grantExportDir);
   $('customer').addEventListener('input', () => { applyCustomerLookup(); renderCustomerSuggest(); });
   $('customer').addEventListener('focus', renderCustomerSuggest);
   $('customer').addEventListener('blur', () => setTimeout(() => $('cust-suggest').classList.add('hidden'), 150));
