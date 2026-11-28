@@ -75,6 +75,10 @@
             <input id="customer" list="all-customers" placeholder="زبون نقدي أو اسم المقاول">
           </label>
         </div>
+        <div class="grid2">
+          <label>رقم الهاتف<input id="customer-phone" type="tel" inputmode="tel" placeholder="07xxxxxxxxx"></label>
+          <label>العنوان<input id="customer-address" placeholder="المدينة / المنطقة"></label>
+        </div>
         <div id="cart" class="cart"></div>
         <div class="grid2">
           <label>خصم (د.ع)<input id="discount" type="number" min="0" value="0"></label>
@@ -228,18 +232,19 @@
     </div>
     <div class="card">
       <h2>قالب الوصل</h2>
-      <p class="muted">ارفع صورة الوصل الفارغة، ثم اسحب الحقول إلى أماكنها على الصورة. عند الطباعة تُملأ البيانات تلقائياً.</p>
+      <p class="muted">ارفع صورة الوصل الفارغة، ثم افتح المحرر وحدد مكان كل حقل بالسحب. عند الطباعة تُملأ البيانات تلقائياً.</p>
       <div class="row">
         <label class="btn primary">رفع صورة الوصل<input id="rc-file" type="file" accept="image/*" hidden></label>
+        <button id="rc-open" class="btn" type="button">فتح المحرر</button>
         <button id="rc-test" class="btn" type="button">طباعة تجريبية</button>
       </div>
-      <div id="rc-editor" class="rc-editor hidden"><img id="rc-bg" alt=""></div>
+      <p id="rc-status" class="muted"></p>
       <div class="grid2">
         <label>حجم الخط (%)<input id="rc-font" type="number" step="0.1" min="1" max="6"></label>
         <label>ارتفاع سطر المنتج (%)<input id="rc-rowh" type="number" step="0.1" min="1" max="20"></label>
       </div>
       <div class="row">
-        <button id="rc-save" class="btn primary" type="button">حفظ القالب</button>
+        <button id="rc-save" class="btn primary" type="button">حفظ الحجم</button>
         <button id="rc-clear" class="btn danger" type="button">حذف القالب</button>
       </div>
       <small>كل حقل يُحفظ كنسبة مئوية من أبعاد الصورة، فيبقى في مكانه مهما تغيّر حجم الورق.</small>
@@ -310,6 +315,26 @@
 <div id="update-banner" class="update-banner hidden">
   <span>يتوفر تحديث جديد للتطبيق</span>
   <button id="update-btn" class="btn primary small" type="button">تحديث الآن</button>
+</div>
+<div id="rc-modal" class="modal hidden">
+  <div class="dialog rc-box">
+    <div class="row between">
+      <h3>تحديد أماكن حقول الوصل</h3>
+      <button class="icon big" data-close="rc-modal" type="button">✕</button>
+    </div>
+    <div class="row">
+      <button id="rc-zoom-out" class="btn" type="button">−</button>
+      <button id="rc-zoom-in" class="btn" type="button">+</button>
+      <small class="muted">اسحب أي حقل أو عمود إلى مكانه على الصورة</small>
+    </div>
+    <div class="rc-scroll">
+      <div id="rc-editor" class="rc-editor"><img id="rc-bg" alt=""></div>
+    </div>
+    <div class="row">
+      <button id="rc-cancel" class="btn" type="button">إلغاء</button>
+      <button id="rc-done" class="btn primary" type="button">حفظ الأماكن</button>
+    </div>
+  </div>
 </div>
 <div id="toast" class="toast hidden"></div>
 
