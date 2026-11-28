@@ -105,11 +105,26 @@ function closeModal(id) {
   $(id).classList.add('hidden');
 }
 
+let currentTab = 'pos';
+
 function showTab(name) {
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  currentTab = name;
+  document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab-content').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + name));
+  updateMainModeButtons();
   renderAll();
   if (name === 'settings') showStorage();
+}
+
+// زرّا "مفرد" و"جملة" في الشريط يظهران نشطين فقط داخل شاشة البيع
+function updateMainModeButtons() {
+  document.querySelectorAll('.mode-main').forEach(b =>
+    b.classList.toggle('active', currentTab === 'pos' && b.dataset.mode === saleMode));
+}
+
+function openSalesMode(mode) {
+  setMode(mode);
+  showTab('pos');
 }
 
 /* ================= نقطة البيع ================= */
@@ -128,6 +143,7 @@ function updateModeUI() {
   $('mode-wholesale').classList.toggle('active', wholesale);
   $('invoice-panel').classList.toggle('wholesale', wholesale);
   $('invoice-title').textContent = wholesale ? 'فاتورة بيع جملة' : 'فاتورة بيع مفرد';
+  updateMainModeButtons();
   $('checkout').textContent = wholesale ? 'إتمام بيع الجملة وحفظ الفاتورة' : 'إتمام البيع وحفظ الفاتورة';
 }
 
@@ -145,6 +161,7 @@ function renderPOS() {
 
   const q = $('pos-search').value.trim().toLowerCase();
   const list = state.products.filter(p =>
+    (saleMode !== 'wholesale' || num(p.wholesalePrice) > 0) &&
     (catSel.value === 'all' || p.category === catSel.value) &&
     (!q || [p.name, p.barcode, p.category].some(x => String(x).toLowerCase().includes(q)))
   );
@@ -266,6 +283,9 @@ function checkout() {
   }
 
   const payType = $('pay-type').value;
+  if (saleMode === 'wholesale' && !$('customer').value.trim()) {
+    return toast('بيع الجملة يتطلب اسم المقاول', 'error');
+  }
   const t = cartTotals();
   const customer = $('customer').value.trim() || (payType === 'credit' ? 'مقاول غير مسمى' : 'زبون نقدي');
 
@@ -902,7 +922,8 @@ document.addEventListener('click', e => {
 });
 
 function bindEvents() {
-  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.querySelectorAll('.mode-main').forEach(b => b.addEventListener('click', () => openSalesMode(b.dataset.mode)));
 
   $('mode-retail').addEventListener('click', () => setMode('retail'));
   $('mode-wholesale').addEventListener('click', () => setMode('wholesale'));
