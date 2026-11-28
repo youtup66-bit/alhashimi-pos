@@ -1170,8 +1170,7 @@ function testReceipt() {
 }
 
 // يملأ الوصل ببيانات الفاتورة، ويكرر الصفحة إذا تجاوزت المواد سعة الجدول
-function printReceipt(inv, tpl = state.receipt) {
-  if (!tpl?.image) return false;
+function buildReceiptPages(inv, tpl, ratio) {
   const p = tpl.pos;
   const c = p.cols;
   const at = (x, y, text) => `<div class="rc-field" style="left:${x}%;top:${y}%">${esc(text)}</div>`;
@@ -1223,10 +1222,26 @@ function printReceipt(inv, tpl = state.receipt) {
         put('paid', RC_NUM(paid)) +
         put('remaining', RC_NUM(remaining))
       : '';
-    html += `<div class="rc-print" style="--fs:${tpl.fontSize}cqw"><img src="${tpl.image}" alt="">${header}${rows}${totals}</div>`;
+    html += `<div class="rc-print" style="--fs:${tpl.fontSize}cqw;--ratio:${ratio}"><img src="${tpl.image}" alt="">${header}${rows}${totals}</div>`;
   }
-  $('print-area').innerHTML = html;
-  window.print();
+  return html;
+}
+
+// ينتظر تحميل الصورة قبل الطباعة، حتى لا تتجمع الحقول في أعلى الصفحة
+function printReceipt(inv, tpl = state.receipt) {
+  if (!tpl?.image) return false;
+  const im = new Image();
+  const go = () => {
+    const ratio = im.naturalWidth && im.naturalHeight
+      ? `${im.naturalWidth} / ${im.naturalHeight}`
+      : '1 / 1.414';
+    $('print-area').innerHTML = buildReceiptPages(inv, tpl, ratio);
+    const imgs = [...$('print-area').querySelectorAll('img')];
+    Promise.all(imgs.map(i => i.decode().catch(() => {}))).then(() => window.print());
+  };
+  im.onload = go;
+  im.onerror = go;
+  im.src = tpl.image;
   return true;
 }
 

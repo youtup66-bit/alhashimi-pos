@@ -340,8 +340,11 @@ body.wholesale-theme .stock { background: rgba(16, 185, 129, 0.18); }
 }
 
 /* الوصل المطبوع */
-.rc-print { position: relative; width: 100%; container-type: inline-size; }
-.rc-print img { display: block; width: 100%; height: auto; }
+.rc-print {
+  position: relative; width: 100%; container-type: inline-size;
+  aspect-ratio: var(--ratio, 1 / 1.414);
+}
+.rc-print img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .rc-field {
   position: absolute; transform: translateY(-50%); font-size: var(--fs);
   white-space: nowrap; color: #000;
