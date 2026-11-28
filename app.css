@@ -439,3 +439,7 @@ body.wholesale-theme .suggest button:hover { background: #273449; }
   position: absolute; width: 0; border-left: 1px dashed rgba(234, 88, 12, 0.8); pointer-events: none;
 }
 .rc-ghost { text-align: center; overflow: hidden; }
+
+/* التنقل بالسحب: الصفحة تتبع الإصبع، والجداول تبقى قابلة للتمرير الأفقي */
+main { touch-action: pan-y; }
+.table-wrap { touch-action: pan-x pan-y; }

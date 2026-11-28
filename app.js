@@ -1600,30 +1600,74 @@ function guardTabDrag() {
   }, true);
 }
 
-let swipeStart = null;
+const currentPageKey = () => (currentTab === 'pos' ? saleMode : currentTab);
+const canGo = dir => {
+  const j = PAGE_KEYS.indexOf(currentPageKey()) + dir;
+  return j >= 0 && j < PAGE_KEYS.length;
+};
+
+let sw = null;
 function bindSwipe() {
   const main = document.querySelector('main');
+  const slideOut = dir => {
+    const w = window.innerWidth;
+    main.style.transition = 'transform .22s ease';
+    main.style.transform = `translateX(${dir * w}px)`;
+    setTimeout(() => {
+      goPage(dir);
+      // تدخل الصفحة الجديدة من الجهة المقابلة
+      main.style.transition = 'none';
+      main.style.transform = `translateX(${-dir * w}px)`;
+      void main.offsetWidth;
+      main.style.transition = 'transform .25s ease';
+      main.style.transform = 'translateX(0)';
+    }, 220);
+  };
+  const snapBack = () => {
+    main.style.transition = 'transform .25s ease';
+    main.style.transform = 'translateX(0)';
+  };
+
   main.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1 || e.target.closest(SWIPE_IGNORE)) {
-      swipeStart = null;
+    if (e.touches.length !== 1 || e.target.closest(SWIPE_IGNORE) || document.querySelector('.modal:not(.hidden)')) {
+      sw = null;
       return;
     }
     const t = e.touches[0];
-    swipeStart = { x: t.clientX, y: t.clientY, time: Date.now() };
+    sw = { x: t.clientX, y: t.clientY, lock: null, dx: 0, time: Date.now() };
   }, { passive: true });
-  main.addEventListener('touchend', e => {
-    if (!swipeStart) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - swipeStart.x;
-    const dy = t.clientY - swipeStart.y;
-    const elapsed = Date.now() - swipeStart.time;
-    swipeStart = null;
-    // سحب أفقي واضح وسريع، وليس تمرير عمودي
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5 || elapsed > 700) return;
-    // السحب لليسار ينقل إلى الصفحة التالية في الشريط (إلى اليسار)، واليمين إلى السابقة
-    goPage(dx < 0 ? 1 : -1);
+
+  main.addEventListener('touchmove', e => {
+    if (!sw) return;
+    const t = e.touches[0];
+    const dx = t.clientX - sw.x;
+    const dy = t.clientY - sw.y;
+    if (!sw.lock) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      // نحدد الاتجاه من أول حركة: أفقي نحرّك الصفحة، عمودي نترك التمرير الطبيعي
+      sw.lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+    }
+    if (sw.lock !== 'h') return;
+    sw.dx = dx;
+    // مقاومة عند محاولة السحب نحو صفحة غير موجودة
+    const shown = canGo(dx > 0 ? 1 : -1) ? dx : dx * 0.3;
+    main.style.transition = 'none';
+    main.style.transform = `translateX(${shown}px)`;
   }, { passive: true });
-  main.addEventListener('touchcancel', () => { swipeStart = null; }, { passive: true });
+
+  const end = () => {
+    if (!sw) return;
+    const s = sw;
+    sw = null;
+    if (s.lock !== 'h') return;
+    const dx = s.dx;
+    const dir = dx > 0 ? 1 : -1; // السحب لليمين: الصفحة التالية
+    const fast = Math.abs(dx) > 30 && Math.abs(dx) / Math.max(1, Date.now() - s.time) > 0.4;
+    if (canGo(dir) && (Math.abs(dx) > window.innerWidth * 0.25 || fast)) slideOut(dir);
+    else snapBack();
+  };
+  main.addEventListener('touchend', end, { passive: true });
+  main.addEventListener('touchcancel', () => { sw = null; snapBack(); }, { passive: true });
 }
 
 function bindEvents() {
