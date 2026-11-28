@@ -53,12 +53,12 @@
     </div>
 
     <div class="col">
-      <div class="card sticky">
+      <div class="card sticky" id="invoice-panel">
         <div class="row between">
-          <h2>فاتورة جديدة</h2>
+          <h2 id="invoice-title">فاتورة بيع مفرد</h2>
           <div class="seg">
-            <button id="mode-retail" class="seg-btn active">مفرد</button>
-            <button id="mode-wholesale" class="seg-btn">جملة</button>
+            <button id="mode-retail" class="seg-btn active">بيع مفرد</button>
+            <button id="mode-wholesale" class="seg-btn">بيع جملة</button>
           </div>
         </div>
         <div class="grid2">
@@ -191,6 +191,10 @@
     <div class="stats">
       <div class="card stat"><small>إجمالي المبيعات</small><b id="rep-sales" class="accent">0</b></div>
       <div class="card stat"><small>صافي الأرباح</small><b id="rep-profit" class="good">0</b></div>
+      <div class="card stat"><small>مبيعات المفرد</small><b id="rep-sales-r" class="accent">0</b></div>
+      <div class="card stat"><small>أرباح المفرد</small><b id="rep-profit-r" class="good">0</b></div>
+      <div class="card stat"><small>مبيعات الجملة</small><b id="rep-sales-w" class="accent">0</b></div>
+      <div class="card stat"><small>أرباح الجملة</small><b id="rep-profit-w" class="good">0</b></div>
       <div class="card stat"><small>عدد الفواتير</small><b id="rep-count">0</b></div>
       <div class="card stat"><small>قيمة المخزون الحالية</small><b id="rep-stock">0</b></div>
       <div class="card stat"><small>ديون المقاولين المستحقة</small><b id="rep-outstanding" class="warn">0</b></div>

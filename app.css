@@ -181,6 +181,10 @@ label.check input { width: auto; }
   border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer;
 }
 .seg-btn.active { background: var(--navy); color: #fff; }
+/* لوحة بيع الجملة بلون مميز */
+#invoice-panel.wholesale { border-top: 4px solid var(--accent); }
+#invoice-panel.wholesale .seg-btn.active { background: var(--accent); }
+#invoice-panel.wholesale #checkout { background: var(--accent); }
 .invoice-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 
 .cart { display: grid; gap: 8px; max-height: 300px; overflow: auto; min-height: 90px; }

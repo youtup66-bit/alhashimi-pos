@@ -78,7 +78,9 @@ function loadState() {
 }
 
 let state = loadState();
-let cart = [];
+// كل نوع بيع له سلته الخاصة
+const carts = { retail: [], wholesale: [] };
+let cart = carts.retail;
 let saleMode = 'retail'; // retail | wholesale
 
 function save() {
@@ -112,11 +114,27 @@ function showTab(name) {
 
 /* ================= نقطة البيع ================= */
 function setMode(mode) {
+  carts[saleMode] = cart; // نحفظ سلة النوع الحالي قبل التبديل
   saleMode = mode;
-  $('mode-retail').classList.toggle('active', mode === 'retail');
-  $('mode-wholesale').classList.toggle('active', mode === 'wholesale');
+  cart = carts[mode];
+  updateModeUI();
   renderPOS();
   renderCart();
+}
+
+function updateModeUI() {
+  const wholesale = saleMode === 'wholesale';
+  $('mode-retail').classList.toggle('active', !wholesale);
+  $('mode-wholesale').classList.toggle('active', wholesale);
+  $('invoice-panel').classList.toggle('wholesale', wholesale);
+  $('invoice-title').textContent = wholesale ? 'فاتورة بيع جملة' : 'فاتورة بيع مفرد';
+  $('checkout').textContent = wholesale ? 'إتمام بيع الجملة وحفظ الفاتورة' : 'إتمام البيع وحفظ الفاتورة';
+}
+
+// ترقيم مستقل لكل نوع: R-0001 للمفرد و W-0001 للجملة
+function nextInvoiceId(mode) {
+  const n = state.invoices.filter(i => (i.mode || 'retail') === mode).length + 1;
+  return `${mode === 'wholesale' ? 'W' : 'R'}-${String(n).padStart(4, '0')}`;
 }
 
 function renderPOS() {
@@ -258,7 +276,7 @@ function checkout() {
   });
 
   const inv = {
-    id: 'INV-' + Date.now().toString(36).toUpperCase(),
+    id: nextInvoiceId(saleMode),
     at: new Date().toISOString(),
     mode: saleMode,
     paymentType: payType,
@@ -781,6 +799,14 @@ function renderReports() {
   $('rep-sales').textContent = fmt(sales);
   $('rep-profit').textContent = fmt(profit);
   $('rep-count').textContent = invoices.length;
+
+  const byMode = (mode, key) => invoices
+    .filter(i => (i.mode || 'retail') === mode)
+    .reduce((s, i) => s + num(i[key]), 0);
+  $('rep-sales-r').textContent = fmt(byMode('retail', 'total'));
+  $('rep-profit-r').textContent = fmt(byMode('retail', 'profit'));
+  $('rep-sales-w').textContent = fmt(byMode('wholesale', 'total'));
+  $('rep-profit-w').textContent = fmt(byMode('wholesale', 'profit'));
   $('rep-stock').textContent = fmt(stock);
   $('rep-outstanding').textContent = fmt(outstanding);
   $('rep-collected').textContent = fmt(collected);
@@ -960,6 +986,7 @@ function bindEvents() {
 
 /* ================= التشغيل ================= */
 bindEvents();
+updateModeUI();
 showTab('pos');
 
 if (navigator.storage?.persist) {
