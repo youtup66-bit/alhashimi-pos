@@ -1609,15 +1609,15 @@ const canGo = dir => {
 let sw = null;
 function bindSwipe() {
   const main = document.querySelector('main');
+  // dir = +1 للصفحة التالية: تخرج الصفحة الحالية نحو اليسار وتدخل الجديدة من اليمين
   const slideOut = dir => {
     const w = window.innerWidth;
     main.style.transition = 'transform .22s ease';
-    main.style.transform = `translateX(${dir * w}px)`;
+    main.style.transform = `translateX(${-dir * w}px)`;
     setTimeout(() => {
       goPage(dir);
-      // تدخل الصفحة الجديدة من الجهة المقابلة
       main.style.transition = 'none';
-      main.style.transform = `translateX(${-dir * w}px)`;
+      main.style.transform = `translateX(${dir * w}px)`;
       void main.offsetWidth;
       main.style.transition = 'transform .25s ease';
       main.style.transform = 'translateX(0)';
@@ -1650,7 +1650,7 @@ function bindSwipe() {
     if (sw.lock !== 'h') return;
     sw.dx = dx;
     // مقاومة عند محاولة السحب نحو صفحة غير موجودة
-    const shown = canGo(dx > 0 ? 1 : -1) ? dx : dx * 0.3;
+    const shown = canGo(dx < 0 ? 1 : -1) ? dx : dx * 0.3;
     main.style.transition = 'none';
     main.style.transform = `translateX(${shown}px)`;
   }, { passive: true });
@@ -1661,7 +1661,7 @@ function bindSwipe() {
     sw = null;
     if (s.lock !== 'h') return;
     const dx = s.dx;
-    const dir = dx > 0 ? 1 : -1; // السحب لليمين: الصفحة التالية
+    const dir = dx < 0 ? 1 : -1; // السحب لليسار: الصفحة التالية، لليمين: السابقة
     const fast = Math.abs(dx) > 30 && Math.abs(dx) / Math.max(1, Date.now() - s.time) > 0.4;
     if (canGo(dir) && (Math.abs(dx) > window.innerWidth * 0.25 || fast)) slideOut(dir);
     else snapBack();
