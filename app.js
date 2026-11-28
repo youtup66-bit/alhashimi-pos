@@ -147,20 +147,31 @@ function renderPOS() {
         ${items.map(p => {
           const inCart = cart.find(c => c.productId === p.id)?.qty || 0;
           const out = num(p.stock) <= 0;
+          const low = !out && num(p.stock) <= 5;
+          const stockClass = out ? 'stock out' : low ? 'stock low' : 'stock';
+          const other = saleMode === 'wholesale' ? num(p.retailPrice) : num(p.wholesalePrice);
+          const otherLabel = saleMode === 'wholesale' ? 'مفرد' : 'جملة';
           return `
-            <div class="product">
+            <article class="product">
               <div class="product-top">
-                <span class="mono">${esc(p.barcode)}</span>
-                <span class="stock ${out ? 'out' : ''}">${num(p.stock)} ${esc(p.unit)}</span>
+                <span class="code">#${esc(p.barcode)}</span>
+                <span class="${stockClass}">${num(p.stock)} ${esc(p.unit)}</span>
               </div>
               <h4>${esc(p.name)}</h4>
-              <div class="product-bottom">
-                <b class="price">${fmt(unitPrice(p))}</b>
-                <button class="btn small primary" data-action="add-cart" data-id="${esc(p.id)}" ${out ? 'disabled' : ''}>
-                  + ${esc(p.unit)}${inCart ? ` (${inCart})` : ''}
-                </button>
+              <div class="price-row">
+                <div>
+                  <b class="price">${fmt(unitPrice(p))}</b>
+                  <small>/ ${esc(p.unit)} ${saleMode === 'wholesale' ? '(جملة)' : '(مفرد)'}</small>
+                </div>
+                <div class="whole">
+                  <small>${otherLabel}</small>
+                  <b>${fmt(other)}</b>
+                </div>
               </div>
-            </div>`;
+              <button class="add-btn" data-action="add-cart" data-id="${esc(p.id)}" ${out ? 'disabled' : ''}>
+                ${inCart ? `في السلة: ${inCart} — ` : ''}+ ${esc(p.unit)}
+              </button>
+            </article>`;
         }).join('')}
       </div>
     </section>`).join('');
