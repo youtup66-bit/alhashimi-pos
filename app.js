@@ -149,7 +149,7 @@ function updateModeUI() {
   document.body.classList.toggle('wholesale-theme', wholesale);
   $('invoice-title').textContent = wholesale ? 'فاتورة بيع جملة' : 'فاتورة بيع مفرد';
   updateMainModeButtons();
-  $('checkout').textContent = wholesale ? 'إتمام بيع الجملة وحفظ الفاتورة' : 'إتمام البيع وحفظ الفاتورة';
+  $('checkout').textContent = wholesale ? 'حفظ فاتورة الجملة' : 'حفظ الفاتورة';
 }
 
 // ترقيم مستقل لكل نوع: R-0001 للمفرد و W-0001 للجملة
@@ -280,7 +280,7 @@ function updateTotals() {
   $('grand-total').textContent = fmt(t.total);
 }
 
-function checkout() {
+function checkout(printAfter = false) {
   if (!cart.length) return toast('السلة فارغة', 'error');
   for (const i of cart) {
     const p = productById(i.productId);
@@ -322,7 +322,7 @@ function checkout() {
   save();
   renderAll();
   toast(`تم حفظ الفاتورة ${inv.id}`);
-  if ($('print-after').checked) printInvoice(inv);
+  if (printAfter) printInvoice(inv);
 }
 
 /* ================= الباركود والكاميرا ================= */
@@ -1182,7 +1182,8 @@ function bindEvents() {
   });
   ['discount', 'delivery'].forEach(id => $(id).addEventListener('input', updateTotals));
   $('clear-cart').addEventListener('click', () => { cart = []; renderPOS(); renderCart(); });
-  $('checkout').addEventListener('click', checkout);
+  $('checkout').addEventListener('click', () => checkout(false));
+  $('checkout-print').addEventListener('click', () => checkout(true));
 
   $('open-barcode-btn').addEventListener('click', openBarcodeModal);
   $('choose-camera').addEventListener('click', () => {
