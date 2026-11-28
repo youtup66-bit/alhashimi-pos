@@ -114,6 +114,7 @@
           <button id="toggle-cats-btn" class="btn" type="button">إدارة الأقسام</button>
           <button id="exp-xls-btn" class="btn" type="button">تصدير Excel</button>
           <button id="exp-pdf-btn" class="btn" type="button">تصدير PDF</button>
+          <button id="purchase-btn" class="btn" type="button">قائمة الشراء</button>
           <button id="add-product-btn" class="btn primary" type="button">+ مادة جديدة</button>
         </div>
       </div>
@@ -128,6 +129,8 @@
           <option value="all">جميع حالات المخزون</option>
           <option value="in">متوفر</option>
           <option value="out">نافد</option>
+          <option value="soon">قريبة الانتهاء أو منتهية</option>
+          <option value="low">تحت الحد الأدنى</option>
         </select>
       </div>
     </div>
@@ -323,6 +326,7 @@
       <label>سعر الجملة<input id="prod-wholesale" type="number" min="0" required></label>
     </div>
     <label>تاريخ الانتهاء (اختياري)<input id="prod-expiry" type="date"></label>
+    <label>الحد الأدنى للمخزون (اختياري)<input id="prod-min" type="number" min="0"></label>
     <button class="btn primary" type="submit">حفظ المادة</button>
   </form>
 </div>

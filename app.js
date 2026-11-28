@@ -616,7 +616,7 @@ function inventoryReportTable() {
     const stock = num(p.stock);
     value += stock * num(p.cost);
     const stockState = stock <= 0 ? 'نافد' : 'متوفر';
-    return `<tr class="${e.cls}">
+    return `<tr class="${rowClass(p)}">
       <td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${esc(p.barcode)}</td><td>${esc(p.unit)}</td>
       <td>${stock}</td><td>${num(p.cost)}</td><td>${num(p.retailPrice)}</td><td>${num(p.wholesalePrice)}</td>
       <td>${esc(p.expiry || '—')}</td><td>${e.text}</td><td>${stockState}</td>
@@ -632,21 +632,67 @@ function inventoryReportTable() {
   </table>`;
 }
 
-function exportInventoryExcel() {
-  const today = new Date().toISOString().slice(0, 10);
+function lowStock(p) {
+  const min = num(p.minStock);
+  return min > 0 && num(p.stock) <= min;
+}
+
+function rowClass(p) {
+  return [expiryStatus(p).cls, lowStock(p) ? 'low' : ''].join(' ').trim();
+}
+
+// تنزيل جدول كملف Excel (صيغة جدول ويب تفتحها Excel بالألوان)
+function downloadXls(filename, tableHtml, title = '') {
   const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8">
     <style>td,th{border:1px solid #999;padding:4px;} th{background:#0f172a;color:#fff;}
+    tr.low td{background:#fef9c3;color:#854d0e;}
     tr.expired td,tr.soon td{background:#fee2e2;color:#991b1b;font-weight:bold;}</style></head>
-    <body dir="rtl">${inventoryReportTable()}</body></html>`;
+    <body dir="rtl"><h3>${esc(title)}</h3>${tableHtml}</body></html>`;
   const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `تقرير-المخزون-${today}.xls`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportInventoryExcel() {
+  const today = new Date().toISOString().slice(0, 10);
+  downloadXls(`تقرير-المخزون-${today}.xls`, inventoryReportTable(), 'تقرير المخزون');
+}
+
+// قائمة شراء: المواد التي وصلت إلى حدها الأدنى أو نزلت عنه
+function exportPurchaseList() {
+  const items = state.products.filter(lowStock);
+  if (!items.length) return toast('لا توجد مواد تحت الحد الأدنى', 'info');
+  let total = 0;
+  const body = items.map(p => {
+    const need = Math.max(0, num(p.minStock) - num(p.stock));
+    const cost = need * num(p.cost);
+    total += cost;
+    return `<tr class="low"><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${esc(p.barcode)}</td><td>${esc(p.unit)}</td>
+      <td>${num(p.stock)}</td><td>${num(p.minStock)}</td><td>${need}</td><td>${num(p.cost)}</td><td>${cost}</td></tr>`;
+  }).join('');
+  const table = `<table><thead><tr>
+      <th>المادة</th><th>القسم</th><th>الباركود</th><th>الوحدة</th><th>المتبقي</th>
+      <th>الحد الأدنى</th><th>الناقص</th><th>سعر الشراء</th><th>تكلفة الناقص</th>
+    </tr></thead><tbody>${body}</tbody>
+    <tfoot><tr><td colspan="9">عدد المواد: ${items.length} — إجمالي تكلفة الناقص: ${total.toLocaleString('en-US')} د.ع</td></tr></tfoot></table>`;
+  const today = new Date().toISOString().slice(0, 10);
+  downloadXls(`قائمة-الشراء-${today}.xls`, table, 'قائمة الشراء');
+}
+
+// تنبيه مختصر عند فتح التطبيق بعدد المواد التي تحتاج انتباهاً
+function checkStockAlerts() {
+  const statuses = state.products.map(expiryStatus);
+  const expired = statuses.filter(s => s.cls === 'expired').length;
+  const soon = statuses.filter(s => s.cls === 'soon').length;
+  const low = state.products.filter(lowStock).length;
+  if (!expired && !soon && !low) return;
+  toast(`تنبيه: ${expired} منتهية، ${soon} قريبة الانتهاء، ${low} تحت الحد الأدنى`, expired ? 'error' : 'info');
 }
 
 function exportInventoryPdf() {
@@ -680,19 +726,20 @@ function renderInventory() {
   const cat = catSel.value;
   const matches = p =>
     (cat === 'all' || p.category === cat) &&
-    (st === 'all' || (st === 'out' ? num(p.stock) <= 0 : num(p.stock) > 0)) &&
+    (st === 'all' || (st === 'out' && num(p.stock) <= 0) || (st === 'in' && num(p.stock) > 0) ||
+      (st === 'soon' && expiryStatus(p).cls !== '') || (st === 'low' && lowStock(p))) &&
     (!q || [p.name, p.barcode].some(x => String(x).toLowerCase().includes(q)));
   const filtering = q || st !== 'all';
 
   const row = p => {
     const stock = num(p.stock);
-    return `<tr class="${expiryStatus(p).cls}">
+    return `<tr class="${rowClass(p)}">
       <td><b>${esc(p.name)}</b><small class="muted-line">وحدة: ${esc(p.unit)}</small></td>
       <td class="mono">${esc(p.barcode)}</td>
       <td>${fmt(p.cost)}</td>
       <td class="retail-price">${fmt(p.retailPrice)}</td>
       <td class="wholesale-price">${fmt(p.wholesalePrice)}</td>
-      <td><span class="stock-pill ${stock > 0 ? 'ok' : 'zero'}">${num(p.stock)} ${esc(p.unit)}</span></td>
+      <td><span class="stock-pill ${stock <= 0 ? 'zero' : lowStock(p) ? 'low' : 'ok'}">${num(p.stock)} ${esc(p.unit)}</span></td>
       <td class="actions">
         <button class="icon-btn" data-action="edit-product" data-id="${esc(p.id)}" title="تعديل">✎</button>
         <button class="icon-btn danger" data-action="delete-product" data-id="${esc(p.id)}" title="حذف">🗑</button>
@@ -771,6 +818,7 @@ function openProduct(id = null, barcode = '') {
   $('prod-retail').value = p?.retailPrice ?? '';
   $('prod-wholesale').value = p?.wholesalePrice ?? '';
   $('prod-expiry').value = p?.expiry ?? '';
+  $('prod-min').value = p?.minStock ?? '';
   openModal('product-modal');
 }
 
@@ -791,6 +839,7 @@ function saveProduct(e) {
     retailPrice: num($('prod-retail').value),
     wholesalePrice: num($('prod-wholesale').value),
     expiry: $('prod-expiry').value || '',
+    minStock: num($('prod-min').value),
   };
   const existing = id ? productById(id) : null;
   if (existing) Object.assign(existing, data);
@@ -1792,6 +1841,7 @@ function bindEvents() {
   $('toggle-cats-btn').addEventListener('click', () => $('cats-panel').classList.toggle('hidden'));
   $('exp-xls-btn').addEventListener('click', exportInventoryExcel);
   $('exp-pdf-btn').addEventListener('click', exportInventoryPdf);
+  $('purchase-btn').addEventListener('click', exportPurchaseList);
   $('customer').addEventListener('input', () => { applyCustomerLookup(); renderCustomerSuggest(); });
   $('customer').addEventListener('focus', renderCustomerSuggest);
   $('customer').addEventListener('blur', () => setTimeout(() => $('cust-suggest').classList.add('hidden'), 150));
@@ -1850,6 +1900,7 @@ updateModeUI();
 $('update-btn').addEventListener('click', applyUpdate);
 initReceiptUI();
 showTab('pos');
+setTimeout(checkStockAlerts, 800);
 
 if (navigator.storage?.persist) {
   navigator.storage.persist().then(ok => {

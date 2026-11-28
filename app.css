@@ -448,6 +448,13 @@ main { touch-action: pan-y; }
 html { overflow-x: hidden; }
 body { overflow-x: clip; }
 
+/* الحد الأدنى: المواد التي وصلت إلى حدها باللون الأصفر */
+tr.low td { background: #fef9c3; color: #854d0e; }
+.stock-pill.low { background: #fef9c3; color: #854d0e; }
+body.wholesale-theme tr.low td { background: #422006; color: #fde68a; }
+body.wholesale-theme .stock-pill.low { background: #422006; color: #fde68a; }
+.inv-report tr.low td { background: #fef9c3 !important; color: #854d0e !important; }
+
 /* الصلاحية: المواد القريبة الانتهاء أو المنتهية باللون الأحمر */
 tr.expired td, tr.soon td { background: #fee2e2; color: #991b1b; font-weight: 700; }
 body.wholesale-theme tr.expired td, body.wholesale-theme tr.soon td { background: #450a0a; color: #fecaca; }
