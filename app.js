@@ -832,6 +832,7 @@ function renderInvoices() {
 function printInvoice(inv) {
   // إذا وُجد قالب وصل نطبع عليه، وإلا نطبع الفاتورة العادية
   if (printReceipt(inv)) return;
+  toast('لا يوجد قالب وصل محفوظ، تمت الطباعة بالنموذج العادي. ارفع القالب من الإعدادات', 'info');
   const subtotal = inv.items.reduce((s, i) => s + num(i.unitPrice) * num(i.qty), 0);
   const rows = inv.items.map((i, n) => `
     <tr>
@@ -1024,9 +1025,9 @@ function addRcMarker(ed, label, x, y, key) {
 function renderReceiptEditor() {
   $('rc-font').value = rcDraft.fontSize;
   $('rc-rowh').value = rcDraft.rowH;
-  $('rc-status').textContent = !rcDraft.image
-    ? 'لم ترفع صورة بعد'
-    : (state.receipt ? 'القالب محفوظ. يمكنك تعديل الأماكن ثم حفظ' : 'صورة مرفوعة. حدد الأماكن ثم احفظ');
+  $('rc-status').textContent = state.receipt?.image
+    ? '✓ القالب مفعّل للطباعة. يمكنك تعديل الأماكن بفتح المحرر'
+    : 'لم ترفع قالباً بعد. ارفع صورة الوصل ثم حدد الأماكن';
   $('rc-open').disabled = !rcDraft.image;
   $('rc-test').disabled = !rcDraft.image;
 
@@ -1112,6 +1113,9 @@ async function onReceiptFile(e) {
   if (!file) return;
   try {
     rcDraft.image = await imageToDataUrl(file);
+    // نحفظ الصورة فوراً حتى تُستعمل في الطباعة حتى لو أُغلقت النافذة قبل حفظ الأماكن
+    state.receipt = clone(rcDraft);
+    save();
     renderReceiptEditor();
     openRcEditor();
     toast('اسحب كل حقل إلى مكانه ثم اضغط حفظ الأماكن');
