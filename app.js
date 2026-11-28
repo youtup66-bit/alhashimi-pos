@@ -146,6 +146,7 @@ function updateModeUI() {
   $('mode-retail').classList.toggle('active', !wholesale);
   $('mode-wholesale').classList.toggle('active', wholesale);
   $('invoice-panel').classList.toggle('wholesale', wholesale);
+  document.body.classList.toggle('wholesale-theme', wholesale);
   $('invoice-title').textContent = wholesale ? 'فاتورة بيع جملة' : 'فاتورة بيع مفرد';
   updateMainModeButtons();
   $('checkout').textContent = wholesale ? 'إتمام بيع الجملة وحفظ الفاتورة' : 'إتمام البيع وحفظ الفاتورة';
@@ -1251,8 +1252,6 @@ function bindEvents() {
 /* ================= التشغيل ================= */
 bindEvents();
 updateModeUI();
-applyDesktopView(localStorage.getItem('alhashimi_desktop_view') === '1');
-$('desktop-btn').addEventListener('click', () => applyDesktopView(!document.body.classList.contains('desktop-view')));
 $('update-btn').addEventListener('click', applyUpdate);
 $('rc-file').addEventListener('change', onReceiptFile);
 $('rc-save').addEventListener('click', saveReceipt);
@@ -1308,14 +1307,3 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-/* ================= عرض سطح المكتب ================= */
-function applyDesktopView(on) {
-  document.body.classList.toggle('desktop-view', on);
-  // نطلب من المتصفح عرض الصفحة بعرض كمبيوتر ثم يصغّرها لتناسب الشاشة
-  const vp = document.querySelector('meta[name="viewport"]');
-  if (vp) {
-    vp.setAttribute('content', on ? 'width=1280' : 'width=device-width,initial-scale=1');
-  }
-  $('desktop-btn').textContent = on ? '📱 عرض الجوال' : '🖥 عرض سطح المكتب';
-  try { localStorage.setItem('alhashimi_desktop_view', on ? '1' : '0'); } catch { /* ignore */ }
-}

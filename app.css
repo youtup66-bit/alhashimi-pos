@@ -242,11 +242,52 @@ tbody tr:hover { background: #fafafa; }
 /* أزرار الشريط العلوي */
 .top-actions { display: flex; gap: 8px; align-items: center; }
 
-/* عرض سطح المكتب على أي جهاز */
-body.desktop-view main { max-width: 1600px; }
-body.desktop-view .grid-pos { grid-template-columns: minmax(0, 1fr) 420px; align-items: start; }
-body.desktop-view .grid-products { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
-body.desktop-view .topbar .tabs { flex-wrap: wrap; overflow: visible; }
+/* الوضع الداكن لبيع الجملة */
+body.wholesale-theme { --bg: #0b1120; --card: #1e293b; --line: #334155; --text: #f1f5f9; --muted: #94a3b8; }
+body.wholesale-theme .card,
+body.wholesale-theme .dialog,
+body.wholesale-theme .product,
+body.wholesale-theme .row-item,
+body.wholesale-theme .cart-line,
+body.wholesale-theme .totals,
+body.wholesale-theme .chip,
+body.wholesale-theme .camera-box,
+body.wholesale-theme .seg,
+body.wholesale-theme .qty button,
+body.wholesale-theme .btn:not(.primary):not(.danger):not(.warn):not(.outline-accent),
+body.wholesale-theme th { background-color: #1e293b; color: #f1f5f9; border-color: #334155; }
+body.wholesale-theme input,
+body.wholesale-theme select { background-color: #0f172a; color: #f1f5f9; border-color: #334155; }
+body.wholesale-theme .cart-line,
+body.wholesale-theme .totals,
+body.wholesale-theme .row-item,
+body.wholesale-theme .seg { background-color: #0f172a; }
+body.wholesale-theme th { background-color: #0f172a; }
+body.wholesale-theme tbody tr:hover { background: #273449; }
+body.wholesale-theme .topbar { background: #020617; }
+body.wholesale-theme .tab-btn { background: transparent; color: #cbd5e1; border-color: #334155; }
+body.wholesale-theme .tab-btn:hover { background: #1e293b; }
+body.wholesale-theme .tab-btn.mode-main.active { background: #f97316; border-color: #f97316; color: #fff; }
+body.wholesale-theme .seg-btn { color: #94a3b8; }
+body.wholesale-theme .seg-btn.active { color: #fff; }
+body.wholesale-theme .product:hover { border-color: #f97316; }
+body.wholesale-theme .price { color: #fb923c; }
+body.wholesale-theme .code,
+body.wholesale-theme .group-head span,
+body.wholesale-theme small { color: #94a3b8; }
+body.wholesale-theme .price-row,
+body.wholesale-theme .kv.big,
+body.wholesale-theme .items { border-top-color: #334155; }
+body.wholesale-theme .add-btn { background: #f97316; }
+body.wholesale-theme .add-btn:hover { background: #ea580c; }
+body.wholesale-theme .add-btn:disabled { background: #334155; }
+body.wholesale-theme .qty button:hover { background: #f97316; border-color: #f97316; color: #fff; }
+body.wholesale-theme .modal { background: rgba(0, 0, 0, 0.7); }
+body.wholesale-theme .card,
+body.wholesale-theme .dialog { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+body.wholesale-theme #invoice-panel .seg-btn.active,
+body.wholesale-theme #invoice-panel #checkout { background: #f97316; }
+body.wholesale-theme .stock { background: rgba(16, 185, 129, 0.18); }
 
 /* إشعار التحديث */
 .update-banner {
