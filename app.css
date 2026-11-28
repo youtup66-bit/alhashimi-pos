@@ -403,3 +403,8 @@ body.wholesale-theme .retail-price { color: #93c5fd; }
 @media (max-width: 760px) {
   .inv-filters { grid-template-columns: 1fr; }
 }
+
+/* الباركود داخل نافذة المادة */
+.bc-row { display: flex; gap: 8px; }
+.bc-row input { flex: 1; }
+#barcode-modal { z-index: 60; }

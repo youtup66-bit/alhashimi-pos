@@ -340,7 +340,9 @@ let zxingReader = null;
 
 function setScanStatus(msg) { $('scan-status').textContent = msg; }
 
-function openBarcodeModal() {
+let scanTarget = 'pos';
+function openBarcodeModal(target = 'pos') {
+  scanTarget = target;
   openModal('barcode-modal');
   $('manual-barcode').value = '';
   $('camera-box').classList.remove('hidden');
@@ -476,6 +478,13 @@ function handleBarcode(code) {
   if (!clean) return;
   closeModal('barcode-modal');
   beep();
+  if (scanTarget === 'product') {
+    $('prod-barcode').value = clean;
+    const dup = state.products.find(x => String(x.barcode).trim() === clean && x.id !== $('prod-id').value);
+    if (dup) toast(`هذا الباركود مسجل للمادة: ${dup.name}`, 'error');
+    else toast('تم قراءة الباركود');
+    return;
+  }
   const p = state.products.find(x => String(x.barcode).trim() === clean);
   if (p) {
     addToCart(p.id);
@@ -1416,7 +1425,11 @@ function bindEvents() {
   $('checkout').addEventListener('click', () => checkout(false));
   $('checkout-print').addEventListener('click', () => checkout(true));
 
-  $('open-barcode-btn').addEventListener('click', openBarcodeModal);
+  $('open-barcode-btn').addEventListener('click', () => openBarcodeModal('pos'));
+  $('prod-scan-btn').addEventListener('click', () => openBarcodeModal('product'));
+  $('prod-barcode').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); $('prod-name').focus(); }
+  });
   $('choose-camera').addEventListener('click', () => {
     $('camera-box').classList.remove('hidden');
     startCamera();

@@ -298,7 +298,13 @@
     <input type="hidden" id="prod-id">
     <label>اسم المادة<input id="prod-name" required></label>
     <div class="grid2">
-      <label>الباركود<input id="prod-barcode" required></label>
+      <label>الباركود
+        <div class="bc-row">
+          <input id="prod-barcode" required inputmode="numeric">
+          <button id="prod-scan-btn" class="btn outline-accent" type="button" title="مسح بالكاميرا">📷</button>
+        </div>
+        <small class="muted">جهاز المسح اليدوي يكتب الرمز هنا تلقائياً</small>
+      </label>
       <label>القسم<select id="prod-category" required></select></label>
     </div>
     <div class="grid2">
