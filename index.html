@@ -76,9 +76,10 @@
           </label>
         </div>
         <div class="grid2">
-          <label>رقم الهاتف<input id="customer-phone" type="tel" inputmode="tel" placeholder="07xxxxxxxxx"></label>
+          <label>رقم الهاتف<input id="customer-phone" type="tel" inputmode="tel" list="all-phones" placeholder="07xxxxxxxxx"></label>
           <label>العنوان<input id="customer-address" placeholder="المدينة / المنطقة"></label>
         </div>
+        <small id="customer-hint" class="muted"></small>
         <div id="cart" class="cart"></div>
         <div class="grid2">
           <label>خصم (د.ع)<input id="discount" type="number" min="0" value="0"></label>
@@ -321,6 +322,7 @@
 </div>
 
 <datalist id="all-customers"></datalist>
+<datalist id="all-phones"></datalist>
 <div id="print-area"></div>
 <div id="update-banner" class="update-banner hidden">
   <span>يتوفر تحديث جديد للتطبيق</span>

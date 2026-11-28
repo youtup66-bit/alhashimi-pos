@@ -280,6 +280,40 @@ function updateTotals() {
   $('grand-total').textContent = fmt(t.total);
 }
 
+// يبحث عن زبون سابق بالاسم أو رقم الهاتف من فواتيره السابقة
+function customerSummary(name, phone) {
+  const n = (name || '').trim().toLowerCase();
+  const ph = (phone || '').replace(/\D/g, '');
+  if (!n && ph.length < 7) return null;
+  const matches = state.invoices.filter(i =>
+    (n && (i.customerName || '').trim().toLowerCase() === n) ||
+    (ph.length >= 7 && (i.phone || '').replace(/\D/g, '') === ph));
+  if (!matches.length) return null;
+  // الفواتير الأحدث في البداية
+  return {
+    latest: matches[0],
+    count: matches.length,
+    total: matches.reduce((s, i) => s + num(i.total), 0),
+  };
+}
+
+function applyCustomerLookup() {
+  const nameEl = $('customer');
+  const phoneEl = $('customer-phone');
+  const addrEl = $('customer-address');
+  const s = customerSummary(nameEl.value, phoneEl.value);
+  const hint = $('customer-hint');
+  if (!s) {
+    hint.textContent = '';
+    return;
+  }
+  // نملأ الحقول الفارغة فقط، فلا نغيّر ما كتبه المستخدم
+  if (!nameEl.value.trim()) nameEl.value = s.latest.customerName || '';
+  if (!phoneEl.value.trim()) phoneEl.value = s.latest.phone || '';
+  if (!addrEl.value.trim()) addrEl.value = s.latest.address || '';
+  hint.textContent = `زبون سابق: ${s.count} فاتورة، إجمالي المشتريات ${fmt(s.total)}، آخر فاتورة ${s.latest.id}`;
+}
+
 function checkout(printAfter = false) {
   if (!cart.length) return toast('السلة فارغة', 'error');
   for (const i of cart) {
@@ -325,6 +359,7 @@ function checkout(printAfter = false) {
   $('customer').value = '';
   $('customer-phone').value = '';
   $('customer-address').value = '';
+  $('customer-hint').textContent = '';
   save();
   renderAll();
   toast(`تم حفظ الفاتورة ${inv.id}`);
@@ -1375,6 +1410,7 @@ function resetData() {
 
 /* ================= العرض العام ================= */
 function renderDatalist() {
+  $('all-phones').innerHTML = [...new Set(state.invoices.map(i => i.phone).filter(Boolean))].map(p => `<option value="${esc(p)}"></option>`).join('');
   $('all-customers').innerHTML = customerNames().map(n => `<option value="${esc(n)}"></option>`).join('');
 }
 
@@ -1475,6 +1511,8 @@ function bindEvents() {
 
   $('add-product-btn').addEventListener('click', () => openProduct());
   $('toggle-cats-btn').addEventListener('click', () => $('cats-panel').classList.toggle('hidden'));
+  ['customer', 'customer-phone'].forEach(id => $(id).addEventListener('input', applyCustomerLookup));
+  $('customer').addEventListener('change', applyCustomerLookup);
   ['inv-search', 'inv-cat', 'inv-status'].forEach(id => $(id).addEventListener('input', renderInventory));
   $('add-cat-btn').addEventListener('click', addCategory);
   $('product-form').addEventListener('submit', saveProduct);
