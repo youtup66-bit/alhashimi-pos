@@ -657,6 +657,7 @@ function downloadXls(filename, tableHtml, title = '') {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`تم تنزيل الملف: ${filename}. افتحه من مجلد التنزيلات`);
 }
 
 function exportInventoryExcel() {
@@ -701,6 +702,7 @@ function exportInventoryPdf() {
     <p>التاريخ: ${new Date().toLocaleDateString('ar-IQ')}</p>
     ${inventoryReportTable()}
   </div>`;
+  toast('اختر "حفظ بتنسيق PDF" من نافذة الطباعة');
   window.print();
 }
 
