@@ -1560,6 +1560,46 @@ document.addEventListener('click', e => {
   }
 });
 
+// ترتيب الصفحات كما في الشريط العلوي، والتنقل بالسحب الأفقي بينها
+const PAGE_KEYS = ['retail', 'wholesale', 'inventory', 'purchases', 'contractors', 'returns', 'invoices', 'reports', 'settings'];
+const SWIPE_IGNORE = 'input, select, textarea, .table-wrap, .rc-scroll, .suggest, .tabs';
+
+function goPage(dir) {
+  if (document.querySelector('.modal:not(.hidden)')) return;
+  const cur = currentTab === 'pos' ? saleMode : currentTab;
+  const next = PAGE_KEYS[PAGE_KEYS.indexOf(cur) + dir];
+  if (!next) return;
+  if (next === 'retail' || next === 'wholesale') openSalesMode(next);
+  else showTab(next);
+  window.scrollTo({ top: 0 });
+}
+
+let swipeStart = null;
+function bindSwipe() {
+  const main = document.querySelector('main');
+  main.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || e.target.closest(SWIPE_IGNORE)) {
+      swipeStart = null;
+      return;
+    }
+    const t = e.touches[0];
+    swipeStart = { x: t.clientX, y: t.clientY, time: Date.now() };
+  }, { passive: true });
+  main.addEventListener('touchend', e => {
+    if (!swipeStart) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - swipeStart.x;
+    const dy = t.clientY - swipeStart.y;
+    const elapsed = Date.now() - swipeStart.time;
+    swipeStart = null;
+    // سحب أفقي واضح وسريع، وليس تمرير عمودي
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5 || elapsed > 700) return;
+    // السحب لليسار ينقل إلى الصفحة التالية في الشريط (إلى اليسار)، واليمين إلى السابقة
+    goPage(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  main.addEventListener('touchcancel', () => { swipeStart = null; }, { passive: true });
+}
+
 function bindEvents() {
   document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
   document.querySelectorAll('.mode-main').forEach(b => b.addEventListener('click', () => openSalesMode(b.dataset.mode)));
@@ -1621,6 +1661,7 @@ function bindEvents() {
     pickCustomer(b.dataset.name);
   });
   $('customer-phone').addEventListener('input', applyCustomerLookup);
+  bindSwipe();
   ['inv-search', 'inv-cat', 'inv-status'].forEach(id => $(id).addEventListener('input', renderInventory));
   $('add-cat-btn').addEventListener('click', addCategory);
   $('product-form').addEventListener('submit', saveProduct);
