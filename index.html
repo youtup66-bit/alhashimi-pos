@@ -100,28 +100,32 @@
 
   <!-- المخزون -->
   <section id="tab-inventory" class="tab-content hidden">
-    <div class="card row between">
-      <div>
-        <h2>المخزون والأقسام</h2>
-        <small>إضافة وتعديل المواد والأقسام</small>
+    <div class="card inv-head">
+      <div class="row between">
+        <div>
+          <h2>المخزون والأقسام</h2>
+          <small>إضافة وتعديل المواد والأقسام</small>
+        </div>
+        <div class="row">
+          <button id="toggle-cats-btn" class="btn" type="button">إدارة الأقسام</button>
+          <button id="add-product-btn" class="btn primary" type="button">+ مادة جديدة</button>
+        </div>
       </div>
-      <div class="row">
-        <button id="add-cat-btn" class="btn">+ قسم</button>
-        <button id="add-product-btn" class="btn primary">+ مادة</button>
+      <div id="cats-panel" class="cats-panel hidden">
+        <div id="cat-chips" class="chips"></div>
+        <div class="row"><button id="add-cat-btn" class="btn" type="button">+ قسم</button></div>
+      </div>
+      <div class="inv-filters">
+        <input id="inv-search" type="search" placeholder="بحث باسم المادة أو الباركود...">
+        <select id="inv-cat"></select>
+        <select id="inv-status">
+          <option value="all">جميع حالات المخزون</option>
+          <option value="in">متوفر</option>
+          <option value="out">نافد</option>
+        </select>
       </div>
     </div>
-    <div class="card"><div id="cat-chips" class="chips"></div></div>
-    <div class="card table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>المادة</th><th>الباركود</th><th>القسم</th><th>الرصيد</th>
-            <th>الشراء</th><th>المفرد</th><th>الجملة</th><th></th>
-          </tr>
-        </thead>
-        <tbody id="inv-body"></tbody>
-      </table>
-    </div>
+    <div id="inv-groups"></div>
   </section>
 
   <!-- المشتريات -->

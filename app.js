@@ -487,7 +487,15 @@ function handleBarcode(code) {
 }
 
 /* ================= المخزون والأقسام ================= */
+const invCollapsed = new Set();
+
 function renderInventory() {
+  const catSel = $('inv-cat');
+  const prevCat = catSel.value || 'all';
+  catSel.innerHTML = '<option value="all">جميع الأقسام</option>' +
+    state.categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  catSel.value = [...catSel.options].some(o => o.value === prevCat) ? prevCat : 'all';
+
   $('cat-chips').innerHTML = state.categories.length
     ? state.categories.map(c => {
         const count = state.products.filter(p => p.category === c).length;
@@ -498,22 +506,56 @@ function renderInventory() {
       }).join('')
     : '<p class="empty">لا توجد أقسام</p>';
 
-  $('inv-body').innerHTML = state.products.length
-    ? state.products.map(p => `
-        <tr>
-          <td><b>${esc(p.name)}</b></td>
-          <td class="mono">${esc(p.barcode)}</td>
-          <td>${esc(p.category)}</td>
-          <td class="good">${num(p.stock)} ${esc(p.unit)}</td>
-          <td>${fmt(p.cost)}</td>
-          <td class="accent">${fmt(p.retailPrice)}</td>
-          <td>${fmt(p.wholesalePrice)}</td>
-          <td>
-            <button class="btn small" data-action="edit-product" data-id="${esc(p.id)}">تعديل</button>
-            <button class="btn small danger" data-action="delete-product" data-id="${esc(p.id)}">حذف</button>
-          </td>
-        </tr>`).join('')
-    : '<tr><td colspan="8" class="empty">لا توجد مواد</td></tr>';
+  const q = $('inv-search').value.trim().toLowerCase();
+  const st = $('inv-status').value;
+  const cat = catSel.value;
+  const matches = p =>
+    (cat === 'all' || p.category === cat) &&
+    (st === 'all' || (st === 'out' ? num(p.stock) <= 0 : num(p.stock) > 0)) &&
+    (!q || [p.name, p.barcode].some(x => String(x).toLowerCase().includes(q)));
+  const filtering = q || st !== 'all';
+
+  const row = p => {
+    const stock = num(p.stock);
+    return `<tr>
+      <td><b>${esc(p.name)}</b><small class="muted-line">وحدة: ${esc(p.unit)}</small></td>
+      <td class="mono">${esc(p.barcode)}</td>
+      <td>${fmt(p.cost)}</td>
+      <td class="retail-price">${fmt(p.retailPrice)}</td>
+      <td class="wholesale-price">${fmt(p.wholesalePrice)}</td>
+      <td><span class="stock-pill ${stock > 0 ? 'ok' : 'zero'}">${num(p.stock)} ${esc(p.unit)}</span></td>
+      <td class="actions">
+        <button class="icon-btn" data-action="edit-product" data-id="${esc(p.id)}" title="تعديل">✎</button>
+        <button class="icon-btn danger" data-action="delete-product" data-id="${esc(p.id)}" title="حذف">🗑</button>
+      </td>
+    </tr>`;
+  };
+
+  const names = [...new Set([...state.categories, ...state.products.map(p => p.category)])].filter(Boolean);
+  let html = '';
+  for (const name of names) {
+    if (cat !== 'all' && name !== cat) continue;
+    const items = state.products.filter(p => p.category === name && matches(p));
+    if (!items.length && filtering) continue;
+    const collapsed = invCollapsed.has(name);
+    html += `<div class="card inv-group">
+      <div class="inv-group-head">
+        <span class="inv-group-title">${esc(name)} <small>(${items.length} مادة)</small></span>
+        <button class="inv-toggle" data-action="toggle-cat" data-name="${esc(name)}" type="button">${collapsed ? 'فتح القسم' : 'طي القسم'}</button>
+      </div>`;
+    if (!collapsed) {
+      html += `<div class="table-wrap"><table class="inv-table">
+        <thead><tr>
+          <th>المادة والوحدة</th><th>الباركود</th><th>سعر الشراء</th>
+          <th>المفرد</th><th>الجملة</th><th>المخزون</th><th>إجراءات</th>
+        </tr></thead>
+        <tbody>${items.length ? items.map(row).join('') : '<tr><td colspan="7" class="empty">لا توجد مواد</td></tr>'}</tbody>
+      </table></div>
+      <button class="inv-add-row" data-action="add-in-cat" data-name="${esc(name)}" type="button">+ إضافة منتج جديد في قسم (${esc(name)})</button>`;
+    }
+    html += '</div>';
+  }
+  $('inv-groups').innerHTML = html || '<div class="card empty">لا توجد أقسام أو مواد</div>';
 }
 
 function addCategory() {
@@ -1333,6 +1375,13 @@ document.addEventListener('click', e => {
     case 'qty': return changeQty(id, num(delta));
     case 'edit-product': return openProduct(id);
     case 'delete-product': return deleteProduct(id);
+    case 'toggle-cat':
+      invCollapsed.has(name) ? invCollapsed.delete(name) : invCollapsed.add(name);
+      return renderInventory();
+    case 'add-in-cat':
+      openProduct();
+      $('prod-category').value = name;
+      return;
     case 'rename-cat': return renameCategory(name);
     case 'delete-cat': return deleteCategory(name);
     case 'print-invoice': {
@@ -1393,6 +1442,8 @@ function bindEvents() {
   });
 
   $('add-product-btn').addEventListener('click', () => openProduct());
+  $('toggle-cats-btn').addEventListener('click', () => $('cats-panel').classList.toggle('hidden'));
+  ['inv-search', 'inv-cat', 'inv-status'].forEach(id => $(id).addEventListener('input', renderInventory));
   $('add-cat-btn').addEventListener('click', addCategory);
   $('product-form').addEventListener('submit', saveProduct);
 
