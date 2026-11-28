@@ -590,6 +590,73 @@ function handleBarcode(code) {
 
 /* ================= المخزون والأقسام ================= */
 const invCollapsed = new Set();
+const EXPIRY_WARN_DAYS = 60;
+
+// حالة الصلاحية: منتهية أو قريبة الانتهاء تظهر بالأحمر
+function expiryStatus(p) {
+  if (!p.expiry) return { cls: '', text: '—' };
+  const end = new Date(p.expiry + 'T00:00:00');
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const days = Math.round((end - start) / 86400000);
+  if (days < 0) return { cls: 'expired', text: 'منتهية' };
+  if (days <= EXPIRY_WARN_DAYS) return { cls: 'soon', text: `ينتهي خلال ${days} يوم` };
+  return { cls: '', text: 'صالحة' };
+}
+
+// جدول المخزون الكامل، يُستعمل في التصدير والطباعة
+function inventoryReportTable() {
+  const rows = [...state.products].sort((x, y) =>
+    String(x.category || '').localeCompare(String(y.category || ''), 'ar') || String(x.name).localeCompare(String(y.name), 'ar'));
+  let soon = 0;
+  let value = 0;
+  const body = rows.map(p => {
+    const e = expiryStatus(p);
+    if (e.cls) soon++;
+    const stock = num(p.stock);
+    value += stock * num(p.cost);
+    const stockState = stock <= 0 ? 'نافد' : 'متوفر';
+    return `<tr class="${e.cls}">
+      <td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${esc(p.barcode)}</td><td>${esc(p.unit)}</td>
+      <td>${stock}</td><td>${num(p.cost)}</td><td>${num(p.retailPrice)}</td><td>${num(p.wholesalePrice)}</td>
+      <td>${esc(p.expiry || '—')}</td><td>${e.text}</td><td>${stockState}</td>
+    </tr>`;
+  }).join('');
+  return `<table>
+    <thead><tr>
+      <th>المادة</th><th>القسم</th><th>الباركود</th><th>الوحدة</th><th>المتبقي</th>
+      <th>سعر الشراء</th><th>المفرد</th><th>الجملة</th><th>تاريخ الانتهاء</th><th>الصلاحية</th><th>الحالة</th>
+    </tr></thead>
+    <tbody>${body || '<tr><td colspan="11">لا توجد مواد</td></tr>'}</tbody>
+    <tfoot><tr><td colspan="11">عدد المواد: ${rows.length} — قيمة المخزون بسعر الشراء: ${value.toLocaleString('en-US')} د.ع — المواد القريبة الانتهاء أو المنتهية: ${soon}</td></tr></tfoot>
+  </table>`;
+}
+
+function exportInventoryExcel() {
+  const today = new Date().toISOString().slice(0, 10);
+  const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8">
+    <style>td,th{border:1px solid #999;padding:4px;} th{background:#0f172a;color:#fff;}
+    tr.expired td,tr.soon td{background:#fee2e2;color:#991b1b;font-weight:bold;}</style></head>
+    <body dir="rtl">${inventoryReportTable()}</body></html>`;
+  const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `تقرير-المخزون-${today}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportInventoryPdf() {
+  $('print-area').innerHTML = `<div class="inv-report">
+    <h2>تقرير المخزون</h2>
+    <p>التاريخ: ${new Date().toLocaleDateString('ar-IQ')}</p>
+    ${inventoryReportTable()}
+  </div>`;
+  window.print();
+}
 
 function renderInventory() {
   const catSel = $('inv-cat');
@@ -619,7 +686,7 @@ function renderInventory() {
 
   const row = p => {
     const stock = num(p.stock);
-    return `<tr>
+    return `<tr class="${expiryStatus(p).cls}">
       <td><b>${esc(p.name)}</b><small class="muted-line">وحدة: ${esc(p.unit)}</small></td>
       <td class="mono">${esc(p.barcode)}</td>
       <td>${fmt(p.cost)}</td>
@@ -703,6 +770,7 @@ function openProduct(id = null, barcode = '') {
   $('prod-cost').value = p?.cost ?? '';
   $('prod-retail').value = p?.retailPrice ?? '';
   $('prod-wholesale').value = p?.wholesalePrice ?? '';
+  $('prod-expiry').value = p?.expiry ?? '';
   openModal('product-modal');
 }
 
@@ -722,6 +790,7 @@ function saveProduct(e) {
     cost: num($('prod-cost').value),
     retailPrice: num($('prod-retail').value),
     wholesalePrice: num($('prod-wholesale').value),
+    expiry: $('prod-expiry').value || '',
   };
   const existing = id ? productById(id) : null;
   if (existing) Object.assign(existing, data);
@@ -1721,6 +1790,8 @@ function bindEvents() {
 
   $('add-product-btn').addEventListener('click', () => openProduct());
   $('toggle-cats-btn').addEventListener('click', () => $('cats-panel').classList.toggle('hidden'));
+  $('exp-xls-btn').addEventListener('click', exportInventoryExcel);
+  $('exp-pdf-btn').addEventListener('click', exportInventoryPdf);
   $('customer').addEventListener('input', () => { applyCustomerLookup(); renderCustomerSuggest(); });
   $('customer').addEventListener('focus', renderCustomerSuggest);
   $('customer').addEventListener('blur', () => setTimeout(() => $('cust-suggest').classList.add('hidden'), 150));

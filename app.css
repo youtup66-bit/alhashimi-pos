@@ -447,3 +447,21 @@ main { touch-action: pan-y; }
 /* منع انزياح الصفحة أفقياً أثناء التقليب، حتى لا يتحرك الشريط العلوي مع المحتوى */
 html { overflow-x: hidden; }
 body { overflow-x: clip; }
+
+/* الصلاحية: المواد القريبة الانتهاء أو المنتهية باللون الأحمر */
+tr.expired td, tr.soon td { background: #fee2e2; color: #991b1b; font-weight: 700; }
+body.wholesale-theme tr.expired td, body.wholesale-theme tr.soon td { background: #450a0a; color: #fecaca; }
+
+/* تقرير المخزون للطباعة */
+.inv-report { color: #000; }
+.inv-report h2 { margin: 0 0 4px; font-size: 16px; }
+.inv-report table { width: 100%; border-collapse: collapse; font-size: 9px; }
+.inv-report th, .inv-report td { border: 1px solid #999; padding: 3px; text-align: right; }
+.inv-report th { background: #e2e8f0; }
+.inv-report tr.expired td, .inv-report tr.soon td { background: #fee2e2 !important; color: #991b1b !important; }
+.inv-report tfoot td { font-weight: 700; background: #f8fafc; }
+@media print {
+  .inv-report tr.expired td, .inv-report tr.soon td, .inv-report th {
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+}
