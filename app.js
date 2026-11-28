@@ -309,7 +309,8 @@ function customerSummary(name, phone) {
   };
 }
 
-function applyCustomerLookup() {
+// force = true عند اختيار زبون من القائمة، فتُملأ الحقول بياناته كلها
+function applyCustomerLookup(force = false) {
   const nameEl = $('customer');
   const phoneEl = $('customer-phone');
   const addrEl = $('customer-address');
@@ -319,13 +320,38 @@ function applyCustomerLookup() {
     hint.textContent = '';
     return;
   }
-  // نملأ الحقول الفارغة فقط، فلا نغيّر ما كتبه المستخدم
-  if (!nameEl.value.trim()) nameEl.value = s.name;
-  if (!phoneEl.value.trim()) phoneEl.value = s.phone;
-  if (!addrEl.value.trim()) addrEl.value = s.address;
+  if (force || !nameEl.value.trim()) nameEl.value = s.name;
+  if (force || !phoneEl.value.trim()) phoneEl.value = s.phone;
+  if (force || !addrEl.value.trim()) addrEl.value = s.address;
   hint.textContent = s.count
     ? `زبون سابق: ${s.count} فاتورة، إجمالي المشتريات ${fmt(s.total)}، آخر فاتورة ${s.latestId}`
     : 'زبون محفوظ: تم ملء بياناته';
+}
+
+// قائمة الاقتراحات تحت حقل الاسم: تظهر الأسماء التي تبدأ بما كتبته
+function renderCustomerSuggest() {
+  const box = $('cust-suggest');
+  const q = normName($('customer').value);
+  const names = customerNames();
+  const starts = names.filter(n => normName(n).startsWith(q));
+  const inside = names.filter(n => !normName(n).startsWith(q) && normName(n).includes(q));
+  const list = q ? [...starts, ...inside].slice(0, 8) : [];
+  if (!list.length) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = list.map(n => {
+    const s = customerSummary(n, '');
+    return `<button type="button" data-name="${esc(n)}">${esc(n)}${s?.phone ? ` <small>${esc(s.phone)}</small>` : ''}</button>`;
+  }).join('');
+  box.classList.remove('hidden');
+}
+
+function pickCustomer(name) {
+  $('customer').value = name;
+  $('cust-suggest').classList.add('hidden');
+  applyCustomerLookup(true);
 }
 
 function checkout(printAfter = false) {
@@ -1538,8 +1564,16 @@ function bindEvents() {
 
   $('add-product-btn').addEventListener('click', () => openProduct());
   $('toggle-cats-btn').addEventListener('click', () => $('cats-panel').classList.toggle('hidden'));
-  ['customer', 'customer-phone'].forEach(id => $(id).addEventListener('input', applyCustomerLookup));
-  $('customer').addEventListener('change', applyCustomerLookup);
+  $('customer').addEventListener('input', () => { applyCustomerLookup(); renderCustomerSuggest(); });
+  $('customer').addEventListener('focus', renderCustomerSuggest);
+  $('customer').addEventListener('blur', () => setTimeout(() => $('cust-suggest').classList.add('hidden'), 150));
+  $('cust-suggest').addEventListener('mousedown', e => {
+    const b = e.target.closest('button[data-name]');
+    if (!b) return;
+    e.preventDefault();
+    pickCustomer(b.dataset.name);
+  });
+  $('customer-phone').addEventListener('input', applyCustomerLookup);
   ['inv-search', 'inv-cat', 'inv-status'].forEach(id => $(id).addEventListener('input', renderInventory));
   $('add-cat-btn').addEventListener('click', addCategory);
   $('product-form').addEventListener('submit', saveProduct);

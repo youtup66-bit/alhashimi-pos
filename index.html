@@ -72,7 +72,10 @@
             </select>
           </label>
           <label>المقاول / الزبون
-            <input id="customer" list="all-customers" placeholder="زبون نقدي أو اسم المقاول">
+            <div class="suggest-wrap">
+              <input id="customer" autocomplete="off" placeholder="اكتب أول حرف من الاسم">
+              <div id="cust-suggest" class="suggest hidden"></div>
+            </div>
           </label>
         </div>
         <div class="grid2">

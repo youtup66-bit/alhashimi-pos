@@ -411,3 +411,20 @@ body.wholesale-theme .retail-price { color: #93c5fd; }
 .bc-row { display: flex; gap: 8px; }
 .bc-row input { flex: 1; }
 #barcode-modal { z-index: 60; }
+
+/* اقتراحات الزبائن */
+.suggest-wrap { position: relative; }
+.suggest {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 30; margin-top: 4px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18); max-height: 260px; overflow: auto;
+}
+.suggest button {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  width: 100%; padding: 11px 14px; border: 0; background: none; font: inherit;
+  color: var(--text); cursor: pointer; text-align: right;
+}
+.suggest button:hover { background: #f1f5f9; }
+.suggest button small { color: var(--muted); direction: ltr; }
+body.wholesale-theme .suggest { background: #1e293b; border-color: #334155; }
+body.wholesale-theme .suggest button:hover { background: #273449; }
