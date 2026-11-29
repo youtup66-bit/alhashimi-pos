@@ -350,7 +350,7 @@ body.wholesale-theme .stock { background: rgba(16, 185, 129, 0.18); }
   white-space: nowrap; color: #000;
 }
 @media print {
-  @page { margin: 6mm; }
+  @page { margin: 3mm; }
   .rc-print + .rc-print { break-before: page; }
   /* الوصل لا يتجاوز ارتفاع الصفحة، حتى لا تظهر صفحة فارغة */
   /* كل وصل يُقصّ داخل ارتفاع الصفحة، فلا يفيض شيء إلى صفحة فارغة إضافية */
