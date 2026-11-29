@@ -1029,7 +1029,38 @@ function deleteProduct(id) {
 }
 
 /* ================= المشتريات ================= */
+// اقتراحات الشراء: متوسط البيع اليومي من آخر 30 يوماً، والمواد التي ستنفد قريباً
+function smartBuySuggestions() {
+  const cutoff = Date.now() - 30 * 864e5;
+  const sold = {};
+  state.invoices.forEach(inv => {
+    if (!inv.at || new Date(inv.at).getTime() < cutoff) return;
+    inv.items.forEach(i => { sold[i.productId] = (sold[i.productId] || 0) + num(i.qty); });
+  });
+  return state.products.map(p => {
+    const avg = (sold[p.id] || 0) / 30;
+    const stock = num(p.stock);
+    const daysLeft = avg > 0 ? stock / avg : Infinity;
+    const suggest = avg > 0 ? Math.max(0, Math.ceil(avg * 30 - stock)) : 0;
+    return { p, avg, stock, daysLeft, suggest };
+  })
+    .filter(x => x.daysLeft < 14 || (num(x.p.minStock) > 0 && x.stock <= num(x.p.minStock)))
+    .sort((x, y) => x.daysLeft - y.daysLeft);
+}
+
+function renderSmartBuy() {
+  const list = smartBuySuggestions();
+  $('smart-buy-list').innerHTML = list.length
+    ? list.map(x => `
+        <div class="kv">
+          <span>${esc(x.p.name)} — ${x.daysLeft === Infinity ? 'بلا مبيعات حديثة' : `يكفي ${Math.floor(x.daysLeft)} يوم`}</span>
+          <b>${x.suggest > 0 ? `اشترِ ${x.suggest} ${esc(x.p.unit)}` : 'المخزون كافٍ'}</b>
+        </div>`).join('')
+    : '<p class="empty">لا توجد مواد قريبة النفاد</p>';
+}
+
 function renderPurchases() {
+  renderSmartBuy();
   $('purchase-product').innerHTML = productOptions($('purchase-product').value);
   $('purchases-list').innerHTML = state.purchases.length
     ? state.purchases.map(pu => `
