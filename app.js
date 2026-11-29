@@ -120,6 +120,7 @@ function showTab(name) {
     showStorage();
     renderExportStatus();
     renderReceiptEditor();
+    renderAppVersion();
   }
 }
 
@@ -289,6 +290,14 @@ function updateTotals() {
 }
 
 // تطبيع الاسم: يتجاهل الهمزات والتاء المربوطة والتشكيل والمسافات الزائدة
+// رقم إصدار الملف الحالي، ويُعرض في الإعدادات للتحقق من التحديث (حدّثه مع كل إصدار)
+const APP_BUILD = 'v47';
+async function renderAppVersion() {
+  const el = $('app-version');
+  if (!el) return;
+  const caches_ = 'caches' in window ? await caches.keys().catch(() => []) : [];
+  el.textContent = `إصدار الملف: ${APP_BUILD} — إصدار التخزين: ${caches_.join(', ') || 'غير متوفر'}`;
+}
 const normName = s => String(s || '')
   .replace(/[\u064B-\u0652]/g, '')
   .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
