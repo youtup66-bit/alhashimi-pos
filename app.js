@@ -827,6 +827,55 @@ function exportInventoryExcel() {
 }
 
 // قائمة شراء: المواد التي وصلت إلى حدها الأدنى أو نزلت عنه
+// مكتبة رسم الباركود تُحمَّل عند الحاجة فقط، ثم تُحفظ في الذاكرة
+const JSBARCODE_URL = 'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';
+let jsBarcodePromise = null;
+function loadJsBarcode() {
+  if (window.JsBarcode) return Promise.resolve();
+  jsBarcodePromise ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = JSBARCODE_URL;
+    s.onload = resolve;
+    s.onerror = () => { jsBarcodePromise = null; reject(new Error('load failed')); };
+    document.head.appendChild(s);
+  });
+  return jsBarcodePromise;
+}
+
+// ملصقات بحجم 3 في الصف على ورقة A4، لكل مادة اسمها وباركودها وسعر المفرد
+async function printProductLabels() {
+  if (!state.products.length) return toast('لا توجد مواد لطباعة ملصقاتها', 'info');
+  try {
+    await loadJsBarcode();
+  } catch {
+    return toast('تعذّر تحميل مكتبة الباركود، تأكد من الإنترنت', 'error');
+  }
+  $('print-area').innerHTML = `<div class="lbl-grid">${state.products.map(p => `
+    <div class="lbl">
+      <div class="lbl-name">${esc(p.name)}</div>
+      <svg class="lbl-bc" data-code="${esc(p.barcode)}"></svg>
+      <div class="lbl-price">${fmt(p.retailPrice)}</div>
+    </div>`).join('')}</div>`;
+  $('print-area').querySelectorAll('svg[data-code]').forEach(svg => {
+    try {
+      JsBarcode(svg, svg.dataset.code, { format: 'CODE128', displayValue: true, height: 40, fontSize: 12, margin: 0 });
+    } catch { /* باركود غير صالح: يبقى الاسم والسعر */ }
+  });
+  const style = document.createElement('style');
+  style.textContent = `
+    @page { size: A4 portrait; margin: 8mm; }
+    #print-area .lbl-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; }
+    #print-area .lbl { border:1px dashed #bbb; padding:2mm; text-align:center; overflow:hidden; break-inside:avoid; height:34mm; }
+    #print-area .lbl-name { font-size:9pt; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #print-area .lbl-bc { width:100%; height:16mm; }
+    #print-area .lbl-price { font-size:9pt; font-weight:700; }
+  `;
+  document.head.appendChild(style);
+  const cleanup = () => { style.remove(); window.removeEventListener('afterprint', cleanup); };
+  window.addEventListener('afterprint', cleanup);
+  setTimeout(() => window.print(), 50);
+}
+
 function exportPurchaseList() {
   const items = state.products.filter(lowStock);
   if (!items.length) return toast('لا توجد مواد تحت الحد الأدنى', 'info');
@@ -2601,6 +2650,7 @@ function bindEvents() {
   $('exp-xls-btn').addEventListener('click', exportInventoryExcel);
   $('exp-pdf-btn').addEventListener('click', exportInventoryPdf);
   $('purchase-btn').addEventListener('click', exportPurchaseList);
+  $('labels-btn').addEventListener('click', printProductLabels);
   $('pick-dir-btn').addEventListener('click', pickExportFolder);
   $('grant-dir-btn').addEventListener('click', grantExportDir);
   $('inv-log-search').addEventListener('input', e => {
