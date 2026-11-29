@@ -196,7 +196,12 @@
   <!-- الفواتير -->
   <section id="tab-invoices" class="tab-content hidden">
     <div class="card">
-      <h2>سجل الفواتير الصادرة</h2>
+      <div class="row between">
+        <h2>سجل فواتير المبيعات (جملة ومفرد)</h2>
+        <span id="inv-count" class="inv-count"></span>
+      </div>
+      <input id="inv-log-search" type="search" placeholder="ابحث باسم العميل أو رقم الوصل أو اسم المادة">
+      <div id="inv-filters" class="inv-filters-row"></div>
       <div id="invoices-list" class="list"></div>
     </div>
   </section>

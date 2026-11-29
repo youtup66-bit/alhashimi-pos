@@ -478,3 +478,19 @@ body.wholesale-theme tr.expired td, body.wholesale-theme tr.soon td { background
 /* إعدادات الجملة في نافذة المادة */
 .wholesale-box { border: 1px dashed var(--accent, #f97316); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
 .wholesale-box legend { padding: 0 6px; font-weight: 700; color: var(--accent-dark, #c2410c); }
+
+/* سجل الفواتير: البحث والفلاتر والبطاقات */
+#inv-log-search { width: 100%; margin: 10px 0; }
+.inv-count { background: #fff1e6; color: #c2410c; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; }
+.inv-filters-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.inv-filter-chip { border: 1px solid #d1d5db; background: #fff; border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+.inv-filter-chip.active { background: #f97316; border-color: #f97316; color: #fff; font-weight: 700; }
+.inv-log-card { border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px; margin-bottom: 10px; background: #fafafa; display: grid; gap: 8px; }
+.inv-id { background: #fff1e6; color: #c2410c; font-family: monospace; border-radius: 6px; padding: 2px 8px; font-weight: 700; }
+.inv-tag { border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+.inv-tag.rt { background: #e0f2fe; color: #0369a1; }
+.inv-tag.wh { background: #fef3c7; color: #92400e; }
+.inv-tag.ca { background: #dcfce7; color: #166534; }
+.inv-tag.cr { background: #fee2e2; color: #b91c1c; }
+.profit { color: #059669; font-weight: 700; }
+.btn.danger { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }

@@ -1126,21 +1126,86 @@ function saveReturn(e) {
 }
 
 /* ================= الفواتير والطباعة ================= */
+// فلاتر سجل الفواتير والبحث فيه
+const invLog = { filter: 'all', search: '' };
+const INV_FILTERS = [
+  ['all', 'الكل'],
+  ['retail', 'مفرد'],
+  ['wholesale', 'جملة'],
+  ['cash', 'نقدي (كاش)'],
+  ['credit', 'آجل (ذمم)'],
+];
+
+function invMatches(inv) {
+  const f = invLog.filter;
+  if (f === 'retail' && inv.mode === 'wholesale') return false;
+  if (f === 'wholesale' && inv.mode !== 'wholesale') return false;
+  if (f === 'cash' && inv.paymentType === 'credit') return false;
+  if (f === 'credit' && inv.paymentType !== 'credit') return false;
+  const q = normName(invLog.search);
+  if (!q) return true;
+  const text = [inv.id, inv.customerName, inv.phone, ...inv.items.map(i => i.name)].join(' ');
+  return normName(text).includes(q);
+}
+
+// صافي الربح = المبيعات - التكلفة - الخصم
+const invProfit = inv => {
+  const sales = inv.items.reduce((s, i) => s + num(i.unitPrice) * num(i.qty), 0);
+  const cost = inv.items.reduce((s, i) => s + num(i.cost) * num(i.qty), 0);
+  return sales - cost - num(inv.discount);
+};
+
 function renderInvoices() {
-  $('invoices-list').innerHTML = state.invoices.length
-    ? state.invoices.map(inv => `
-        <div class="card">
+  $('inv-filters').innerHTML = INV_FILTERS.map(([key, label]) =>
+    `<button type="button" class="inv-filter-chip${invLog.filter === key ? ' active' : ''}" data-action="inv-filter" data-filter="${key}">${label}</button>`
+  ).join('');
+
+  const list = state.invoices.filter(invMatches).slice().reverse();
+  $('inv-count').textContent = `${list.length} فاتورة`;
+
+  $('invoices-list').innerHTML = list.length
+    ? list.map(inv => {
+        const isWholesale = inv.mode === 'wholesale';
+        const isCredit = inv.paymentType === 'credit';
+        const profit = invProfit(inv);
+        return `
+        <div class="inv-log-card">
           <div class="row between">
-            <div><b class="accent">${esc(inv.id)}</b> <small>${esc(invDateText(inv))}</small></div>
+            <div class="row">
+              <span class="inv-id">${esc(inv.id)}</span>
+              <b>${esc(inv.customerName)}</b>
+              <span class="inv-tag ${isWholesale ? 'wh' : 'rt'}">${isWholesale ? 'جملة' : 'مفرد'}</span>
+              <span class="inv-tag ${isCredit ? 'cr' : 'ca'}">${isCredit ? 'آجل' : 'نقدي'}</span>
+            </div>
             <b>${fmt(inv.total)}</b>
           </div>
-          <small>العميل: ${esc(inv.customerName)} | ${inv.mode === 'wholesale' ? 'جملة' : 'مفرد'} | ${inv.paymentType === 'credit' ? 'آجل' : 'نقدي'}</small>
+          <div class="row between">
+            <small class="profit">صافي الربح: ${fmt(profit)}</small>
+            <small class="muted">${esc(invDateText(inv))}</small>
+          </div>
           <div class="items">${inv.items.map(i => `${esc(i.name)} (${num(i.qty)} ${esc(i.unit)})`).join(' • ')}</div>
           <div class="row end">
-            <button class="btn small" data-action="print-invoice" data-id="${esc(inv.id)}">طباعة</button>
+            <button class="btn small danger" data-action="delete-invoice" data-id="${esc(inv.id)}">حذف</button>
+            <button class="btn small" data-action="print-invoice" data-id="${esc(inv.id)}">طباعة الوصل</button>
           </div>
-        </div>`).join('')
-    : '<p class="empty">لا توجد فواتير بعد</p>';
+        </div>`;
+      }).join('')
+    : '<p class="empty">لا توجد فواتير مطابقة</p>';
+}
+
+// حذف فاتورة مع إعادة كمياتها إلى المخزون
+function deleteInvoice(id) {
+  const inv = state.invoices.find(i => i.id === id);
+  if (!inv) return;
+  if (!window.confirm(`حذف الفاتورة ${id}؟ ستعود كمياتها إلى المخزون.`)) return;
+  inv.items.forEach(i => {
+    const p = productById(i.productId);
+    if (p) p.stock = num(p.stock) + num(i.qty);
+  });
+  state.invoices = state.invoices.filter(x => x.id !== id);
+  save();
+  renderAll();
+  toast('تم حذف الفاتورة وإعادة الكميات للمخزون');
 }
 
 function printInvoice(inv) {
@@ -1774,6 +1839,10 @@ document.addEventListener('click', e => {
       return;
     case 'rename-cat': return renameCategory(name);
     case 'delete-cat': return deleteCategory(name);
+    case 'inv-filter':
+      invLog.filter = el.dataset.filter;
+      return renderInvoices();
+    case 'delete-invoice': return deleteInvoice(id);
     case 'print-invoice': {
       const inv = state.invoices.find(i => i.id === id);
       if (inv) printInvoice(inv);
@@ -1946,6 +2015,10 @@ function bindEvents() {
   $('purchase-btn').addEventListener('click', exportPurchaseList);
   $('pick-dir-btn').addEventListener('click', pickExportFolder);
   $('grant-dir-btn').addEventListener('click', grantExportDir);
+  $('inv-log-search').addEventListener('input', e => {
+    invLog.search = e.target.value;
+    renderInvoices();
+  });
   $('customer').addEventListener('input', () => { applyCustomerLookup(); renderCustomerSuggest(); });
   $('customer').addEventListener('focus', renderCustomerSuggest);
   $('customer').addEventListener('blur', () => setTimeout(() => $('cust-suggest').classList.add('hidden'), 150));
