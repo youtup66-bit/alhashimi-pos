@@ -296,7 +296,7 @@ function updateTotals() {
 
 // تطبيع الاسم: يتجاهل الهمزات والتاء المربوطة والتشكيل والمسافات الزائدة
 // رقم إصدار الملف الحالي، ويُعرض في الإعدادات للتحقق من التحديث (حدّثه مع كل إصدار)
-const APP_BUILD = 'v65';
+const APP_BUILD = 'v66';
 async function renderAppVersion() {
   const el = $('app-version');
   if (!el) return;
