@@ -296,7 +296,7 @@ function updateTotals() {
 
 // تطبيع الاسم: يتجاهل الهمزات والتاء المربوطة والتشكيل والمسافات الزائدة
 // رقم إصدار الملف الحالي، ويُعرض في الإعدادات للتحقق من التحديث (حدّثه مع كل إصدار)
-const APP_BUILD = 'v54';
+const APP_BUILD = 'v65';
 async function renderAppVersion() {
   const el = $('app-version');
   if (!el) return;
@@ -2434,6 +2434,75 @@ function exportBackup() {
   renderBackupStatus();
 }
 
+// نسخة كاملة: ملفات التطبيق + كل البيانات (العملاء، الفواتير، المشتريات، المستخدمون ورموزهم، السجل) في ملف ZIP واحد
+const APP_FILES = ['index.html', 'app.js', 'app.css', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon.svg'];
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+// ZIP بدون ضغط (store) — يعمل في كل المتصفحات بدون مكتبات خارجية
+function makeZip(files) {
+  const parts = [], central = [], enc = new TextEncoder();
+  let offset = 0;
+  for (const f of files) {
+    const nameBytes = enc.encode(f.name);
+    const crc = crc32(f.data), size = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+    lh.setUint16(26, nameBytes.length, true);
+    parts.push(new Uint8Array(lh.buffer), nameBytes, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+    ch.setUint16(28, nameBytes.length, true); ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), nameBytes);
+    offset += 30 + nameBytes.length + size;
+  }
+  const cenSize = central.reduce((s, p) => s + p.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cenSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+}
+
+async function exportFullBackup() {
+  try {
+    const enc = new TextEncoder();
+    const files = [];
+    for (const name of APP_FILES) {
+      const res = await fetch(name, { cache: 'no-cache' });
+      if (!res.ok) throw new Error('تعذر قراءة الملف: ' + name);
+      files.push({ name: 'app/' + name, data: new Uint8Array(await res.arrayBuffer()) });
+    }
+    files.push({ name: 'data/alhashimi-data.json', data: enc.encode(JSON.stringify(state, null, 2)) });
+    files.push({ name: 'README.txt', data: enc.encode(
+      'نسخة كاملة لتطبيق الهاشمي.\n' +
+      'مجلد app: ملفات التطبيق. ضعها على استضافة لتشغيل نفس الإصدار.\n' +
+      'ملف data/alhashimi-data.json: كل البيانات. لاستعادتها افتحه ثم استخدم "استيراد نسخة" من الإعدادات.\n' +
+      'تحذير: الملف يحتوي رموز المستخدمين بنص عادي، احفظه في مكان آمن.\n') });
+    const day = localDay(new Date().toISOString());
+    await saveFile(`alhashimi-full-${day}.zip`, makeZip(files));
+    localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+    renderBackupStatus();
+    toast('تم إنشاء النسخة الكاملة');
+  } catch (err) {
+    toast('فشلت النسخة الكاملة: ' + err.message, 'error');
+  }
+}
+
 function renderBackupStatus() {
   const el = $('backup-status');
   if (!el) return;
@@ -2766,6 +2835,7 @@ function bindEvents() {
 
 
   $('export-btn').addEventListener('click', exportBackup);
+  $('full-backup-btn').addEventListener('click', exportFullBackup);
   $('import-input').addEventListener('change', importBackup);
   $('reset-btn').addEventListener('click', resetData);
 
