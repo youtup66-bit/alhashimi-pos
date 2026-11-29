@@ -296,7 +296,7 @@ function updateTotals() {
 
 // تطبيع الاسم: يتجاهل الهمزات والتاء المربوطة والتشكيل والمسافات الزائدة
 // رقم إصدار الملف الحالي، ويُعرض في الإعدادات للتحقق من التحديث (حدّثه مع كل إصدار)
-const APP_BUILD = 'v68';
+const APP_BUILD = 'v69';
 async function renderAppVersion() {
   const el = $('app-version');
   if (!el) return;
@@ -851,8 +851,14 @@ function loadJsBarcode() {
 // ملصقات بحجم 3 في الصف على ورقة A4، لكل مادة اسمها وباركودها وسعر المفرد
 const LABEL_SIZE_KEY = 'alhashimi_label_size';
 
-function openLabelsDialog() {
+let labelTargetId = null;
+
+function openLabelsDialog(productId = null) {
   if (!state.products.length) return toast('لا توجد مواد لطباعة ملصقاتها', 'info');
+  labelTargetId = productId;
+  const target = productId ? state.products.find(p => p.id === productId) : null;
+  $('lbl-scope').textContent = target ? `طباعة ملصق: ${target.name}` : `طباعة ملصقات كل المواد (${state.products.length})`;
+  $('lbl-copies').value = 1;
   const saved = localStorage.getItem(LABEL_SIZE_KEY) || 'a4';
   $('lbl-size').value = saved;
   const custom = localStorage.getItem('alhashimi_label_custom') || '';
@@ -893,12 +899,15 @@ async function printProductLabels() {
     return toast('تعذّر تحميل مكتبة الباركود، تأكد من الإنترنت', 'error');
   }
   const sticker = size.kind === 'sticker';
+  const copies = Math.min(200, Math.max(1, Math.floor(num($('lbl-copies').value)) || 1));
+  const list = labelTargetId ? state.products.filter(p => p.id === labelTargetId) : state.products;
+  const items = list.flatMap(p => Array.from({ length: copies }, () => p));
   const W = sticker ? size.w : 0, H = sticker ? size.h : 0;
   // حجم الخط والباركود يتناسب مع مقاس الملصق
   const namePt = sticker ? Math.max(5, Math.min(10, W * 0.22)).toFixed(1) : '9';
   const pricePt = sticker ? Math.max(5, Math.min(10, W * 0.2)).toFixed(1) : '9';
   const bcMm = sticker ? Math.max(6, H * 0.45).toFixed(1) : '16';
-  $('print-area').innerHTML = `<div class="lbl-grid${sticker ? ' sticker' : ''}">${state.products.map(p => `
+  $('print-area').innerHTML = `<div class="lbl-grid${sticker ? ' sticker' : ''}">${items.map(p => `
     <div class="lbl${sticker ? ' sticker' : ''}">
       <div class="lbl-name">${esc(p.name)}</div>
       <svg class="lbl-bc" data-code="${esc(p.barcode)}"></svg>
@@ -1013,6 +1022,7 @@ function renderInventory() {
       <td class="wholesale-price">${fmt(p.wholesalePrice)}</td>
       <td><span class="stock-pill ${stock <= 0 ? 'zero' : lowStock(p) ? 'low' : 'ok'}">${num(p.stock)} ${esc(p.unit)}</span></td>
       <td class="actions">
+        <button class="icon-btn" data-action="print-label" data-id="${esc(p.id)}" title="طباعة ملصق">🏷</button>
         <button class="icon-btn" data-action="edit-product" data-id="${esc(p.id)}" title="تعديل">✎</button>
         <button class="icon-btn danger" data-action="delete-product" data-id="${esc(p.id)}" title="حذف">🗑</button>
       </td>
@@ -2667,6 +2677,7 @@ document.addEventListener('click', e => {
     case 'add-cart': return addToCart(id);
     case 'qty': return changeQty(id, num(delta));
     case 'edit-product': return openProduct(id);
+    case 'print-label': return openLabelsDialog(id);
     case 'delete-product': return deleteProduct(id);
     case 'toggle-cat':
       invCollapsed.has(name) ? invCollapsed.delete(name) : invCollapsed.add(name);
@@ -2860,7 +2871,7 @@ function bindEvents() {
   $('exp-xls-btn').addEventListener('click', exportInventoryExcel);
   $('exp-pdf-btn').addEventListener('click', exportInventoryPdf);
   $('purchase-btn').addEventListener('click', exportPurchaseList);
-  $('labels-btn').addEventListener('click', openLabelsDialog);
+  $('labels-btn').addEventListener('click', () => openLabelsDialog());
   $('lbl-size').addEventListener('change', () => $('lbl-custom').classList.toggle('hidden', $('lbl-size').value !== 'custom'));
   $('lbl-print-btn').addEventListener('click', printProductLabels);
   $('lbl-cancel-btn').addEventListener('click', () => closeModal('labels-modal'));
