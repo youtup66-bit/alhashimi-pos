@@ -1336,33 +1336,49 @@ function renderRankings(invoices) {
     `<button type="button" class="inv-filter-chip${repMetric === key ? ' active' : ''}" data-metric="${key}">${label}</button>`
   ).join('');
 
-  const scoped = repMode === 'all'
-    ? invoices
-    : invoices.filter(inv => (inv.mode || 'retail') === repMode);
-  const stats = repProductStats(scoped);
-  const rows = stats
-    .map(r => ({ ...r, value: metricValue(r, repMetric) }))
-    .sort((a, b) => b.value - a.value);
-  const top = Math.max(0, rows[0]?.value || 0);
-  const sum = rows.reduce((s, r) => s + Math.max(0, r.value), 0);
-  const showShare = repMetric !== 'margin' && sum > 0;
+  const isAll = repMode === 'all';
+  const modes = isAll ? ['retail', 'wholesale'] : [repMode];
+  const scopedFor = m => invoices.filter(inv => (inv.mode || 'retail') === m);
+  const scopedAll = isAll ? invoices : scopedFor(repMode);
+
+  // قيم كل مادة لكل نوع بيع (مفرد/جملة) داخل الفترة
+  const per = new Map();
+  const totals = {};
+  modes.forEach(m => {
+    const list = repProductStats(scopedFor(m));
+    totals[m] = list.reduce((s, r) => s + Math.max(0, metricValue(r, repMetric)), 0);
+    list.forEach(r => {
+      const e = per.get(r.key) || { name: r.name, category: r.category, vals: {} };
+      e.vals[m] = metricValue(r, repMetric);
+      per.set(r.key, e);
+    });
+  });
+
+  const rows = [...per.values()].sort((a, b) =>
+    Math.max(0, ...Object.values(b.vals)) - Math.max(0, ...Object.values(a.vals)));
+  const top = Math.max(0, ...rows.flatMap(r => Object.values(r.vals)));
+  const showShare = repMetric !== 'margin';
+
+  const legend = isAll
+    ? `<div class="rep-mode-legend"><span><i class="rep-dot retail"></i>مفرد</span><span><i class="rep-dot wholesale"></i>جملة</span></div>`
+    : '';
 
   $('rep-bars').innerHTML = top > 0
-    ? rows.map(r => {
-        const width = top > 0 ? Math.max(0, r.value) / top * 100 : 0;
-        const share = showShare ? (Math.max(0, r.value) / sum * 100).toFixed(1) + '%' : '';
-        return `
+    ? legend + rows.map(r => `
         <div class="rep-bar-row">
-          <div class="rep-bar-head">
-            <span><b>${esc(r.name)}</b> <small class="muted">${esc(r.category)}</small></span>
-            <span>${fmtMetric(r.value, repMetric)}${share ? ` · ${share}` : ''}</span>
-          </div>
-          <div class="rep-bar-track"><div class="rep-bar-fill" style="width:${width.toFixed(1)}%"></div></div>
-        </div>`;
-      }).join('')
+          <div class="rep-bar-head"><span><b>${esc(r.name)}</b> <small class="muted">${esc(r.category)}</small></span></div>
+          ${modes.map(m => {
+            const v = r.vals[m] || 0;
+            const width = top > 0 ? Math.max(0, v) / top * 100 : 0;
+            const share = showShare && totals[m] > 0 ? ` · ${(Math.max(0, v) / totals[m] * 100).toFixed(1)}%` : '';
+            return `
+            <div class="rep-bar-head sub"><span class="rep-mode-tag ${m}">${m === 'retail' ? 'مفرد' : 'جملة'}</span><span>${fmtMetric(v, repMetric)}${share}</span></div>
+            <div class="rep-bar-track"><div class="rep-bar-fill ${isAll ? m : ''}" style="width:${width.toFixed(1)}%"></div></div>`;
+          }).join('')}
+        </div>`).join('')
     : '<p class="empty">لا توجد بيانات لهذه الفترة</p>';
 
-  renderCategories(stats);
+  renderCategories(repProductStats(scopedAll));
 }
 
 function renderCategories(stats) {

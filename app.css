@@ -512,3 +512,15 @@ body.wholesale-theme tr.expired td, body.wholesale-theme tr.soon td { background
 .rep-legend { flex: 1 1 220px; display: grid; gap: 10px; }
 .rep-legend-row { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
 .rep-dot { width: 12px; height: 12px; border-radius: 3px; margin-top: 4px; flex: 0 0 12px; }
+
+/* مقارنة المفرد والجملة لكل مادة */
+.rep-bar-fill.retail { background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
+.rep-bar-fill.wholesale { background: linear-gradient(90deg, #16a34a, #4ade80); }
+.rep-bar-head.sub { margin-top: 4px; }
+.rep-mode-tag { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 1px 7px; }
+.rep-mode-tag.retail { background: #e0f2fe; color: #0369a1; }
+.rep-mode-tag.wholesale { background: #dcfce7; color: #166534; }
+.rep-mode-legend { display: flex; gap: 14px; font-size: 13px; margin-bottom: 8px; }
+.rep-mode-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.rep-mode-legend .rep-dot.retail { background: #0ea5e9; }
+.rep-mode-legend .rep-dot.wholesale { background: #16a34a; }
