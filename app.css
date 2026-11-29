@@ -524,3 +524,7 @@ body.wholesale-theme tr.expired td, body.wholesale-theme tr.soon td { background
 .rep-mode-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .rep-mode-legend .rep-dot.retail { background: #0ea5e9; }
 .rep-mode-legend .rep-dot.wholesale { background: #16a34a; }
+
+/* لوحة الكاميرا الثابتة في صفحة البيع */
+.scan-panel { margin-top: 10px; display: grid; gap: 8px; }
+.scan-panel .cam { aspect-ratio: 16 / 7; }

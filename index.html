@@ -45,11 +45,24 @@
       <div class="card">
         <div class="row">
           <input id="pos-barcode" class="grow" placeholder="امسح الباركود أو اكتب الرمز واضغط Enter">
-          <button id="open-barcode-btn" class="btn outline-accent">📷 ماسح باركود</button>
+          <button id="open-barcode-btn" class="btn outline-accent">📷 الكاميرا</button>
         </div>
         <div class="row">
           <input id="pos-search" class="grow" placeholder="ابحث بالاسم أو الباركود أو القسم...">
           <select id="pos-cat" style="max-width:200px"></select>
+        </div>
+      </div>
+      <div id="pos-scan-panel" class="card scan-panel hidden">
+        <div class="row between">
+          <span id="pos-scan-status" class="good">وجّه الكاميرا نحو الباركود</span>
+          <div class="row">
+            <button id="pos-toggle-camera" class="btn small danger" type="button">إيقاف</button>
+            <button id="pos-close-camera" class="btn small ghost" type="button">إغلاق</button>
+          </div>
+        </div>
+        <div class="cam">
+          <video id="pos-camera" playsinline muted autoplay></video>
+          <div class="frame"></div>
         </div>
       </div>
       <div id="pos-products"></div>

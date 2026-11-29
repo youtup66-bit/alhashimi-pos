@@ -110,6 +110,7 @@ function closeModal(id) {
 let currentTab = 'pos';
 
 function showTab(name) {
+  if (name !== 'pos') closePosCamera();
   currentTab = name;
   document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab-content').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + name));
@@ -291,7 +292,7 @@ function updateTotals() {
 
 // تطبيع الاسم: يتجاهل الهمزات والتاء المربوطة والتشكيل والمسافات الزائدة
 // رقم إصدار الملف الحالي، ويُعرض في الإعدادات للتحقق من التحديث (حدّثه مع كل إصدار)
-const APP_BUILD = 'v47';
+const APP_BUILD = 'v49';
 async function renderAppVersion() {
   const el = $('app-version');
   if (!el) return;
@@ -441,11 +442,23 @@ let scanBusy = false;
 let zxingPromise = null;
 let zxingReader = null;
 
-function setScanStatus(msg) { $('scan-status').textContent = msg; }
+// نوعان للكاميرا: لوحة ثابتة في صفحة البيع، ونافذة إضافة المادة
+const CAM_IDS = {
+  pos: { video: 'pos-camera', status: 'pos-scan-status', toggle: 'pos-toggle-camera' },
+  modal: { video: 'camera', status: 'scan-status', toggle: 'toggle-camera' },
+};
+let camMode = 'modal';
+const camActive = mode => mode === 'pos'
+  ? !$('pos-scan-panel').classList.contains('hidden')
+  : !$('barcode-modal').classList.contains('hidden');
+function setScanStatus(msg) { $(CAM_IDS[camMode].status).textContent = msg; }
+function setPosStatus(msg) { $('pos-scan-status').textContent = msg; }
 
 let scanTarget = 'pos';
 function openBarcodeModal(target = 'pos') {
+  if (target === 'pos') return togglePosCamera();
   scanTarget = target;
+  camMode = 'modal';
   openModal('barcode-modal');
   $('manual-barcode').value = '';
   $('camera-box').classList.remove('hidden');
@@ -454,7 +467,8 @@ function openBarcodeModal(target = 'pos') {
 
 async function startCamera() {
   stopCamera();
-  $('toggle-camera').textContent = 'إيقاف';
+  const ids = CAM_IDS[camMode];
+  $(ids.toggle).textContent = 'إيقاف';
   if (!navigator.mediaDevices?.getUserMedia) return setScanStatus('المتصفح لا يدعم الكاميرا — استخدم الإدخال اليدوي');
   if (!window.isSecureContext) return setScanStatus('الكاميرا تتطلب اتصالاً آمناً (HTTPS أو localhost)');
 
@@ -472,12 +486,12 @@ async function startCamera() {
       s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
     }
     // إذا أُغلقت النافذة أثناء الانتظار أوقف الكاميرا فوراً
-    if ($('barcode-modal').classList.contains('hidden')) {
+    if (!camActive(camMode)) {
       s.getTracks().forEach(t => t.stop());
       return;
     }
     stream = s;
-    const video = $('camera');
+    const video = $(ids.video);
     video.srcObject = stream;
     await video.play();
     setScanStatus('وجّه الكاميرا نحو الباركود');
@@ -499,8 +513,12 @@ function stopCamera() {
   scanTimer = null;
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = null;
-  const v = $('camera');
-  if (v) v.srcObject = null;
+  for (const m of ['pos', 'modal']) {
+    const v = $(CAM_IDS[m].video);
+    if (v) v.srcObject = null;
+    const t = $(CAM_IDS[m].toggle);
+    if (t) t.textContent = 'تشغيل';
+  }
 }
 
 function startScanLoop() {
@@ -512,8 +530,9 @@ function startScanLoop() {
     }
   } catch { detector = null; }
 
+  const mode = camMode;
   scanTimer = setInterval(async () => {
-    const video = $('camera');
+    const video = $(CAM_IDS[mode].video);
     if (scanBusy || !stream || video.readyState < 2) return;
     scanBusy = true;
     try {
@@ -526,7 +545,7 @@ function startScanLoop() {
         await loadZXing();
         code = await zxingScan(video);
       }
-      if (code) handleBarcode(code);
+      if (code) handleScan(code, mode);
     } catch { /* نتجاهل أخطاء الإطار الواحد */ }
     finally { scanBusy = false; }
   }, 450);
@@ -596,6 +615,43 @@ function handleBarcode(code) {
     openProduct(null, clean);
     toast(`الباركود ${clean} غير مسجل — أضف المادة الآن`, 'info');
   }
+}
+
+// لوحة الكاميرا في صفحة البيع: تُفتح وتُغلق يدوياً، وكل قراءة تضيف المنتج فوراً
+function handleScan(code, mode) {
+  if (mode === 'pos') return posScan(code);
+  handleBarcode(code);
+}
+
+let lastPosScan = { code: '', at: 0 };
+function posScan(code) {
+  const clean = String(code || '').trim();
+  if (!clean) return;
+  const now = Date.now();
+  // نفس الباركود خلال ثانيتين يُتجاهل حتى لا تتكرر الإضافة من قراءة واحدة
+  if (clean === lastPosScan.code && now - lastPosScan.at < 2000) return;
+  lastPosScan = { code: clean, at: now };
+  const p = state.products.find(x => String(x.barcode).trim() === clean);
+  if (!p) return setPosStatus(`الباركود ${clean} غير مسجل في المخزن`);
+  beep();
+  addToCart(p.id);
+  setPosStatus(`✔ ${p.name} — امسح الباركود التالي`);
+}
+
+function togglePosCamera() {
+  const panel = $('pos-scan-panel');
+  if (panel.classList.contains('hidden')) {
+    panel.classList.remove('hidden');
+    camMode = 'pos';
+    startCamera();
+  } else {
+    closePosCamera();
+  }
+}
+
+function closePosCamera() {
+  if (camMode === 'pos') stopCamera();
+  $('pos-scan-panel').classList.add('hidden');
 }
 
 /* ================= المخزون والأقسام ================= */
@@ -2321,7 +2377,7 @@ function bindEvents() {
   $('pos-barcode').addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      handleBarcode(e.target.value);
+      posScan(e.target.value);
       e.target.value = '';
     }
   });
@@ -2331,11 +2387,17 @@ function bindEvents() {
   $('checkout-print').addEventListener('click', () => checkout(true));
 
   $('open-barcode-btn').addEventListener('click', () => openBarcodeModal('pos'));
+  $('pos-toggle-camera').addEventListener('click', () => {
+    if (stream) stopCamera();
+    else { camMode = 'pos'; startCamera(); }
+  });
+  $('pos-close-camera').addEventListener('click', closePosCamera);
   $('prod-scan-btn').addEventListener('click', () => openBarcodeModal('product'));
   $('prod-barcode').addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); $('prod-name').focus(); }
   });
   $('choose-camera').addEventListener('click', () => {
+    camMode = 'modal';
     $('camera-box').classList.remove('hidden');
     startCamera();
   });
