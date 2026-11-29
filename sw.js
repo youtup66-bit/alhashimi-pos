@@ -1,5 +1,5 @@
 // الإصدار: غيّر الرقم عند تحديث الملفات لإجبار المتصفح على تحميلها من جديد
-const CACHE = 'alhashimi-pos-v46';
+const CACHE = 'alhashimi-pos-v47';
 const SHELL = ['./', './index.html', './app.css', './app.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
