@@ -437,6 +437,31 @@
 <datalist id="all-customers"></datalist>
 <datalist id="all-phones"></datalist>
 <div id="print-area"></div>
+<div id="labels-modal" class="modal hidden">
+  <div class="dialog">
+    <h2>طباعة الملصقات</h2>
+    <label>نوع الورق
+      <select id="lbl-size">
+        <option value="a4">ورق A4 (شبكة 3 أعمدة)</option>
+        <option value="40x30">لاصق 40 × 30 ملم</option>
+        <option value="50x30">لاصق 50 × 30 ملم</option>
+        <option value="38x25">لاصق 38 × 25 ملم</option>
+        <option value="60x40">لاصق 60 × 40 ملم</option>
+        <option value="30x20">لاصق 30 × 20 ملم</option>
+        <option value="custom">مقاس مخصص</option>
+      </select>
+    </label>
+    <div id="lbl-custom" class="hidden">
+      <label>العرض (ملم)<input id="lbl-w" type="number" min="10" max="210" step="1"></label>
+      <label>الارتفاع (ملم)<input id="lbl-h" type="number" min="10" max="297" step="1"></label>
+    </div>
+    <p class="muted">للواصق: اختر الحجم الفعلي 100% وبدون هوامش في نافذة الطباعة.</p>
+    <div class="row">
+      <button id="lbl-print-btn" class="btn primary" type="button">طباعة</button>
+      <button id="lbl-cancel-btn" class="btn" type="button">إلغاء</button>
+    </div>
+  </div>
+</div>
 <div id="login-modal" class="modal hidden">
   <div class="dialog">
     <h2>تسجيل الدخول</h2>

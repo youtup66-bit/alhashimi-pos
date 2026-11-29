@@ -296,7 +296,7 @@ function updateTotals() {
 
 // تطبيع الاسم: يتجاهل الهمزات والتاء المربوطة والتشكيل والمسافات الزائدة
 // رقم إصدار الملف الحالي، ويُعرض في الإعدادات للتحقق من التحديث (حدّثه مع كل إصدار)
-const APP_BUILD = 'v67';
+const APP_BUILD = 'v68';
 async function renderAppVersion() {
   const el = $('app-version');
   if (!el) return;
@@ -849,15 +849,57 @@ function loadJsBarcode() {
 }
 
 // ملصقات بحجم 3 في الصف على ورقة A4، لكل مادة اسمها وباركودها وسعر المفرد
-async function printProductLabels() {
+const LABEL_SIZE_KEY = 'alhashimi_label_size';
+
+function openLabelsDialog() {
   if (!state.products.length) return toast('لا توجد مواد لطباعة ملصقاتها', 'info');
+  const saved = localStorage.getItem(LABEL_SIZE_KEY) || 'a4';
+  $('lbl-size').value = saved;
+  const custom = localStorage.getItem('alhashimi_label_custom') || '';
+  if (custom) {
+    const [w, h] = custom.split('x');
+    $('lbl-w').value = w;
+    $('lbl-h').value = h;
+  }
+  $('lbl-custom').classList.toggle('hidden', $('lbl-size').value !== 'custom');
+  openModal('labels-modal');
+}
+
+function labelSizeFromDialog() {
+  const v = $('lbl-size').value;
+  if (v === 'a4') return { kind: 'a4' };
+  if (v === 'custom') {
+    const w = num($('lbl-w').value), h = num($('lbl-h').value);
+    if (w < 10 || h < 10 || w > 210 || h > 297) throw new Error('أدخل مقاساً صحيحاً بين 10 و 210 × 10 و 297 ملم');
+    localStorage.setItem('alhashimi_label_custom', `${w}x${h}`);
+    return { kind: 'sticker', w, h };
+  }
+  const [w, h] = v.split('x').map(Number);
+  return { kind: 'sticker', w, h };
+}
+
+async function printProductLabels() {
+  let size;
+  try {
+    size = labelSizeFromDialog();
+  } catch (err) {
+    return toast(err.message, 'error');
+  }
+  localStorage.setItem(LABEL_SIZE_KEY, $('lbl-size').value);
+  closeModal('labels-modal');
   try {
     await loadJsBarcode();
   } catch {
     return toast('تعذّر تحميل مكتبة الباركود، تأكد من الإنترنت', 'error');
   }
-  $('print-area').innerHTML = `<div class="lbl-grid">${state.products.map(p => `
-    <div class="lbl">
+  const sticker = size.kind === 'sticker';
+  const W = sticker ? size.w : 0, H = sticker ? size.h : 0;
+  // حجم الخط والباركود يتناسب مع مقاس الملصق
+  const namePt = sticker ? Math.max(5, Math.min(10, W * 0.22)).toFixed(1) : '9';
+  const pricePt = sticker ? Math.max(5, Math.min(10, W * 0.2)).toFixed(1) : '9';
+  const bcMm = sticker ? Math.max(6, H * 0.45).toFixed(1) : '16';
+  $('print-area').innerHTML = `<div class="lbl-grid${sticker ? ' sticker' : ''}">${state.products.map(p => `
+    <div class="lbl${sticker ? ' sticker' : ''}">
       <div class="lbl-name">${esc(p.name)}</div>
       <svg class="lbl-bc" data-code="${esc(p.barcode)}"></svg>
       <div class="lbl-price">${fmt(p.retailPrice)}</div>
@@ -867,14 +909,26 @@ async function printProductLabels() {
       JsBarcode(svg, svg.dataset.code, { format: 'CODE128', displayValue: true, height: 40, fontSize: 12, margin: 0 });
     } catch { /* باركود غير صالح: يبقى الاسم والسعر */ }
   });
+  const pageRule = sticker
+    ? `@page { size: ${W}mm ${H}mm; margin: 0; }`
+    : '@page { size: A4 portrait; margin: 8mm; }';
+  const layout = sticker
+    ? `
+    #print-area .lbl-grid.sticker { display:block; }
+    #print-area .lbl.sticker { width:${W}mm; height:${H}mm; box-sizing:border-box; padding:1mm; border:none;
+      display:flex; flex-direction:column; justify-content:center; align-items:center; overflow:hidden;
+      break-after:page; page-break-after:always; }
+    #print-area .lbl.sticker:last-child { break-after:auto; page-break-after:auto; }`
+    : `
+    #print-area .lbl-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; }
+    #print-area .lbl { border:1px dashed #bbb; padding:2mm; text-align:center; overflow:hidden; break-inside:avoid; height:34mm; }`;
   const style = document.createElement('style');
   style.textContent = `
-    @page { size: A4 portrait; margin: 8mm; }
-    #print-area .lbl-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; }
-    #print-area .lbl { border:1px dashed #bbb; padding:2mm; text-align:center; overflow:hidden; break-inside:avoid; height:34mm; }
-    #print-area .lbl-name { font-size:9pt; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    #print-area .lbl-bc { width:100%; height:16mm; }
-    #print-area .lbl-price { font-size:9pt; font-weight:700; }
+    ${pageRule}
+    ${layout}
+    #print-area .lbl-name { font-size:${namePt}pt; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+    #print-area .lbl-bc { width:100%; height:${bcMm}mm; }
+    #print-area .lbl-price { font-size:${pricePt}pt; font-weight:700; }
   `;
   document.head.appendChild(style);
   const cleanup = () => { style.remove(); window.removeEventListener('afterprint', cleanup); };
@@ -2806,7 +2860,10 @@ function bindEvents() {
   $('exp-xls-btn').addEventListener('click', exportInventoryExcel);
   $('exp-pdf-btn').addEventListener('click', exportInventoryPdf);
   $('purchase-btn').addEventListener('click', exportPurchaseList);
-  $('labels-btn').addEventListener('click', printProductLabels);
+  $('labels-btn').addEventListener('click', openLabelsDialog);
+  $('lbl-size').addEventListener('change', () => $('lbl-custom').classList.toggle('hidden', $('lbl-size').value !== 'custom'));
+  $('lbl-print-btn').addEventListener('click', printProductLabels);
+  $('lbl-cancel-btn').addEventListener('click', () => closeModal('labels-modal'));
   $('pick-dir-btn').addEventListener('click', pickExportFolder);
   $('login-btn').addEventListener('click', doLogin);
   $('login-pin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
