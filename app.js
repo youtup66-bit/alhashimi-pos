@@ -296,7 +296,7 @@ function updateTotals() {
 
 // تطبيع الاسم: يتجاهل الهمزات والتاء المربوطة والتشكيل والمسافات الزائدة
 // رقم إصدار الملف الحالي، ويُعرض في الإعدادات للتحقق من التحديث (حدّثه مع كل إصدار)
-const APP_BUILD = 'v66';
+const APP_BUILD = 'v67';
 async function renderAppVersion() {
   const el = $('app-version');
   if (!el) return;
@@ -2510,15 +2510,15 @@ function renderBackupStatus() {
   el.textContent = last ? `آخر نسخة احتياطية: ${fmtDate(last)}` : 'لم تُنشأ نسخة احتياطية بعد';
 }
 
-// تذكير أسبوعي: إن مرّ أسبوع على آخر نسخة تُحفظ تلقائياً إذا كان المجلد مسموحاً، وإلا يظهر تنبيه
+// نسخة يومية: عند فتح التطبيق، إن مر يوم على آخر نسخة تُحفظ تلقائياً إذا كان المجلد مسموحاً (كمبيوتر)، وإلا يظهر تنبيه (هاتف)
 function weeklyBackupCheck() {
   if (!state.products.length && !state.invoices.length) return;
   const last = localStorage.getItem(LAST_BACKUP_KEY);
   const age = last ? Date.now() - new Date(last).getTime() : Infinity;
-  if (age < 7 * 864e5) return;
+  if (age < 864e5) return;
   exportDirIfAllowed().then(dir => {
     if (dir) exportBackup();
-    else toast('حان موعد النسخة الاحتياطية الأسبوعية — اضغط "تصدير نسخة احتياطية" من الإعدادات', 'info');
+    else toast('حان موعد النسخة اليومية — اضغط "تصدير نسخة احتياطية" من الإعدادات', 'info');
   });
 }
 
