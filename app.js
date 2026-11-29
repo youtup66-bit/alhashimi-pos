@@ -1274,6 +1274,121 @@ function renderReports() {
   $('rep-stock').textContent = fmt(stock);
   $('rep-outstanding').textContent = fmt(outstanding);
   $('rep-collected').textContent = fmt(collected);
+  renderRankings(invoices);
+}
+
+/* ===== أداء المواد والأقسام في التقارير ===== */
+let repMetric = 'profit';
+const REP_METRICS = [
+  ['profit', 'صافي الأرباح'],
+  ['sales', 'إجمالي البيع'],
+  ['qty', 'الكمية المباعة'],
+  ['margin', 'هامش الربح (%)'],
+  ['stock', 'قيمة المخزون'],
+];
+const REP_COLORS = ['#f97316', '#0ea5e9', '#22c55e', '#a855f7', '#eab308', '#ef4444', '#14b8a6', '#64748b'];
+
+// يجمع أرقام كل مادة من الفواتير داخل الفترة، ويضيف المواد التي لم تُبع بقيمة صفرية
+function repProductStats(invoices) {
+  const rows = new Map();
+  const ensure = (key, name, category) => {
+    if (!rows.has(key)) rows.set(key, { key, name, category, sales: 0, qty: 0, profit: 0, stock: 0 });
+    return rows.get(key);
+  };
+  state.products.forEach(p => {
+    const r = ensure(p.id, p.name, p.category || 'غير مصنف');
+    r.stock = num(p.stock) * num(p.cost);
+  });
+  invoices.forEach(inv => inv.items.forEach(i => {
+    const p = productById(i.productId);
+    const r = p
+      ? ensure(p.id, p.name, p.category || 'غير مصنف')
+      : ensure('x:' + i.name, i.name, 'غير مصنف');
+    const qty = num(i.qty);
+    const price = num(i.unitPrice);
+    r.sales += price * qty;
+    r.qty += qty;
+    r.profit += (price - num(i.cost)) * qty;
+  }));
+  return [...rows.values()];
+}
+
+const metricValue = (r, m) =>
+  m === 'profit' ? r.profit
+  : m === 'sales' ? r.sales
+  : m === 'qty' ? r.qty
+  : m === 'margin' ? (r.sales ? (r.profit / r.sales) * 100 : 0)
+  : r.stock;
+
+const fmtMetric = (v, m) =>
+  m === 'qty' ? String(num(v))
+  : m === 'margin' ? `${num(v).toFixed(1)}%`
+  : fmt(v);
+
+function renderRankings(invoices) {
+  $('rep-metric-chips').innerHTML = REP_METRICS.map(([key, label]) =>
+    `<button type="button" class="inv-filter-chip${repMetric === key ? ' active' : ''}" data-metric="${key}">${label}</button>`
+  ).join('');
+
+  const stats = repProductStats(invoices);
+  const rows = stats
+    .map(r => ({ ...r, value: metricValue(r, repMetric) }))
+    .sort((a, b) => b.value - a.value);
+  const top = Math.max(0, rows[0]?.value || 0);
+  const sum = rows.reduce((s, r) => s + Math.max(0, r.value), 0);
+  const showShare = repMetric !== 'margin' && sum > 0;
+
+  $('rep-bars').innerHTML = top > 0
+    ? rows.map(r => {
+        const width = top > 0 ? Math.max(0, r.value) / top * 100 : 0;
+        const share = showShare ? (Math.max(0, r.value) / sum * 100).toFixed(1) + '%' : '';
+        return `
+        <div class="rep-bar-row">
+          <div class="rep-bar-head">
+            <span><b>${esc(r.name)}</b> <small class="muted">${esc(r.category)}</small></span>
+            <span>${fmtMetric(r.value, repMetric)}${share ? ` · ${share}` : ''}</span>
+          </div>
+          <div class="rep-bar-track"><div class="rep-bar-fill" style="width:${width.toFixed(1)}%"></div></div>
+        </div>`;
+      }).join('')
+    : '<p class="empty">لا توجد بيانات لهذه الفترة</p>';
+
+  renderCategories(stats);
+}
+
+function renderCategories(stats) {
+  const cats = new Map();
+  stats.forEach(r => {
+    const c = cats.get(r.category) || { name: r.category, sales: 0, profit: 0 };
+    c.sales += r.sales;
+    c.profit += r.profit;
+    cats.set(r.category, c);
+  });
+  const list = [...cats.values()].filter(c => c.sales > 0 || c.profit !== 0).sort((a, b) => b.sales - a.sales);
+  const total = list.reduce((s, c) => s + Math.max(0, c.sales), 0);
+
+  if (!total) {
+    $('rep-donut').style.background = '#e5e7eb';
+    $('rep-cat-legend').innerHTML = '<p class="empty">لا توجد مبيعات لهذه الفترة</p>';
+    return;
+  }
+
+  let acc = 0;
+  const stops = list.map((c, i) => {
+    const from = acc;
+    acc += Math.max(0, c.sales) / total * 100;
+    return `${REP_COLORS[i % REP_COLORS.length]} ${from.toFixed(2)}% ${acc.toFixed(2)}%`;
+  });
+  $('rep-donut').style.background = `conic-gradient(${stops.join(', ')})`;
+
+  $('rep-cat-legend').innerHTML = list.map((c, i) => `
+    <div class="rep-legend-row">
+      <span class="rep-dot" style="background:${REP_COLORS[i % REP_COLORS.length]}"></span>
+      <div>
+        <b>${esc(c.name)}</b> <small class="muted">${(Math.max(0, c.sales) / total * 100).toFixed(1)}%</small>
+        <div class="muted">المبيعات ${fmt(c.sales)} · الأرباح <span class="profit">${fmt(c.profit)}</span></div>
+      </div>
+    </div>`).join('');
 }
 
 /* ================= قالب الوصل ================= */
@@ -2044,6 +2159,12 @@ function bindEvents() {
   });
 
   ['rep-from', 'rep-to'].forEach(id => $(id).addEventListener('change', renderReports));
+  $('rep-metric-chips').addEventListener('click', e => {
+    const b = e.target.closest('[data-metric]');
+    if (!b) return;
+    repMetric = b.dataset.metric;
+    renderReports();
+  });
   $('rep-clear').addEventListener('click', () => {
     $('rep-from').value = '';
     $('rep-to').value = '';

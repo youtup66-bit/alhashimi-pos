@@ -500,3 +500,15 @@ body.wholesale-theme tr.expired td, body.wholesale-theme tr.soon td { background
 .inv-toolbar #inv-log-search { flex: 1 1 260px; margin: 0; }
 .inv-toolbar .inv-filters-row { margin: 0; }
 .inv-items-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+
+/* أداء المواد والأقسام في التقارير */
+.rep-bar-row { margin-bottom: 10px; }
+.rep-bar-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 4px; }
+.rep-bar-track { height: 10px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+.rep-bar-fill { height: 100%; background: linear-gradient(90deg, #f97316, #fb923c); border-radius: 999px; transition: width .3s; }
+.rep-cat-wrap { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+.rep-donut { position: relative; width: 180px; height: 180px; border-radius: 50%; background: #e5e7eb; flex: 0 0 180px; }
+.rep-donut::after { content: ''; position: absolute; inset: 28%; background: #fff; border-radius: 50%; }
+.rep-legend { flex: 1 1 220px; display: grid; gap: 10px; }
+.rep-legend-row { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.rep-dot { width: 12px; height: 12px; border-radius: 3px; margin-top: 4px; flex: 0 0 12px; }
