@@ -1325,12 +1325,21 @@ const fmtMetric = (v, m) =>
   : m === 'margin' ? `${num(v).toFixed(1)}%`
   : fmt(v);
 
+let repMode = 'all';
+const REP_MODES = [['all', 'الكل'], ['retail', 'مفرد'], ['wholesale', 'جملة']];
+
 function renderRankings(invoices) {
+  $('rep-mode-chips').innerHTML = REP_MODES.map(([key, label]) =>
+    `<button type="button" class="inv-filter-chip${repMode === key ? ' active' : ''}" data-rmode="${key}">${label}</button>`
+  ).join('');
   $('rep-metric-chips').innerHTML = REP_METRICS.map(([key, label]) =>
     `<button type="button" class="inv-filter-chip${repMetric === key ? ' active' : ''}" data-metric="${key}">${label}</button>`
   ).join('');
 
-  const stats = repProductStats(invoices);
+  const scoped = repMode === 'all'
+    ? invoices
+    : invoices.filter(inv => (inv.mode || 'retail') === repMode);
+  const stats = repProductStats(scoped);
   const rows = stats
     .map(r => ({ ...r, value: metricValue(r, repMetric) }))
     .sort((a, b) => b.value - a.value);
@@ -2163,6 +2172,12 @@ function bindEvents() {
     const b = e.target.closest('[data-metric]');
     if (!b) return;
     repMetric = b.dataset.metric;
+    renderReports();
+  });
+  $('rep-mode-chips').addEventListener('click', e => {
+    const b = e.target.closest('[data-rmode]');
+    if (!b) return;
+    repMode = b.dataset.rmode;
     renderReports();
   });
   $('rep-clear').addEventListener('click', () => {
