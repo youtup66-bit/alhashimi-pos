@@ -984,6 +984,11 @@ function openProduct(id = null, barcode = '') {
   $('prod-wcost').value = p?.wholesaleCost ?? '';
   $('prod-expiry').value = p?.expiry ?? '';
   $('prod-min').value = p?.minStock ?? '';
+  const hist = (p?.costHistory || []).slice().reverse();
+  $('prod-cost-history').innerHTML = hist.length
+    ? `<b>تاريخ تغيّر سعر الشراء:</b>` + hist.map(h =>
+        `<div>${esc(fmtDate(h.at))}: من ${fmt(h.from)} إلى ${fmt(h.to)}</div>`).join('')
+    : '';
   openModal('product-modal');
 }
 
@@ -1009,6 +1014,13 @@ function saveProduct(e) {
     minStock: num($('prod-min').value),
   };
   const existing = id ? productById(id) : null;
+  if (existing && num(existing.cost) !== data.cost) {
+    existing.costHistory = [...(existing.costHistory || []), {
+      at: new Date().toISOString(),
+      from: num(existing.cost),
+      to: data.cost,
+    }];
+  }
   if (existing) Object.assign(existing, data);
   else state.products.push({ id: uid('p'), ...data });
   save();
