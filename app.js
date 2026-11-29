@@ -122,6 +122,7 @@ function showTab(name) {
     renderExportStatus();
     renderReceiptEditor();
     renderAppVersion();
+    renderBackupStatus();
   }
 }
 
@@ -2415,14 +2416,33 @@ async function showStorage() {
     `المستخدم: ${(usage / 1048576).toFixed(2)} MB من ${(quota / 1048576).toFixed(0)} MB`;
 }
 
+const LAST_BACKUP_KEY = 'alhashimi_last_backup';
+
+// النسخة الاحتياطية تُحفظ في المجلد المختار إن وُجد، وإلا تُنزَّل
 function exportBackup() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `alhashimi-backup-${localDay(new Date().toISOString())}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast('تم تصدير النسخة الاحتياطية');
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  saveFile(`alhashimi-backup-${localDay(new Date().toISOString())}.json`, blob);
+  localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+  renderBackupStatus();
+}
+
+function renderBackupStatus() {
+  const el = $('backup-status');
+  if (!el) return;
+  const last = localStorage.getItem(LAST_BACKUP_KEY);
+  el.textContent = last ? `آخر نسخة احتياطية: ${fmtDate(last)}` : 'لم تُنشأ نسخة احتياطية بعد';
+}
+
+// تذكير أسبوعي: إن مرّ أسبوع على آخر نسخة تُحفظ تلقائياً إذا كان المجلد مسموحاً، وإلا يظهر تنبيه
+function weeklyBackupCheck() {
+  if (!state.products.length && !state.invoices.length) return;
+  const last = localStorage.getItem(LAST_BACKUP_KEY);
+  const age = last ? Date.now() - new Date(last).getTime() : Infinity;
+  if (age < 7 * 864e5) return;
+  exportDirIfAllowed().then(dir => {
+    if (dir) exportBackup();
+    else toast('حان موعد النسخة الاحتياطية الأسبوعية — اضغط "تصدير نسخة احتياطية" من الإعدادات', 'info');
+  });
 }
 
 async function importBackup(e) {
@@ -2761,6 +2781,7 @@ $('update-btn').addEventListener('click', applyUpdate);
 initReceiptUI();
 showTab('pos');
 setTimeout(checkStockAlerts, 800);
+setTimeout(weeklyBackupCheck, 1500);
 
 if (navigator.storage?.persist) {
   navigator.storage.persist().then(ok => {
