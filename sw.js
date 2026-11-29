@@ -1,5 +1,5 @@
 // الإصدار: غيّر الرقم عند تحديث الملفات لإجبار المتصفح على تحميلها من جديد
-const CACHE = 'alhashimi-pos-v42';
+const CACHE = 'alhashimi-pos-v43';
 const SHELL = ['./', './index.html', './app.css', './app.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -37,14 +37,11 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // ملفات التطبيق: من الذاكرة أولاً مع تحديثها في الخلفية
+  // ملفات التطبيق: الشبكة أولاً حتى تصل النسخة الجديدة فوراً، والذاكرة عند انقطاع الإنترنت
   event.respondWith(
-    caches.match(req).then(hit => {
-      const network = fetch(req).then(res => {
-        if (res.ok) caches.open(CACHE).then(c => c.put(req, res.clone()));
-        return res;
-      }).catch(() => hit);
-      return hit || network;
-    })
+    fetch(req).then(res => {
+      if (res.ok) caches.open(CACHE).then(c => c.put(req, res.clone()));
+      return res;
+    }).catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });
