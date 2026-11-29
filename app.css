@@ -494,3 +494,9 @@ body.wholesale-theme tr.expired td, body.wholesale-theme tr.soon td { background
 .inv-tag.cr { background: #fee2e2; color: #b91c1c; }
 .profit { color: #059669; font-weight: 700; }
 .btn.danger { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+
+/* ترتيب شريط البحث والفلاتر وصندوق المواد كما في التصميم */
+.inv-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 12px; }
+.inv-toolbar #inv-log-search { flex: 1 1 260px; margin: 0; }
+.inv-toolbar .inv-filters-row { margin: 0; }
+.inv-items-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 12px; font-size: 13px; }

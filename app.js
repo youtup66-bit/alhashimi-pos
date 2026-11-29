@@ -1132,8 +1132,8 @@ const INV_FILTERS = [
   ['all', 'الكل'],
   ['retail', 'مفرد'],
   ['wholesale', 'جملة'],
-  ['cash', 'نقدي (كاش)'],
   ['credit', 'آجل (ذمم)'],
+  ['cash', 'نقدي (كاش)'],
 ];
 
 function invMatches(inv) {
@@ -1173,20 +1173,20 @@ function renderInvoices() {
           <div class="row between">
             <div class="row">
               <span class="inv-id">${esc(inv.id)}</span>
-              <b>${esc(inv.customerName)}</b>
+              <b>👤 ${esc(inv.customerName)}</b>
               <span class="inv-tag ${isWholesale ? 'wh' : 'rt'}">${isWholesale ? 'جملة' : 'مفرد'}</span>
               <span class="inv-tag ${isCredit ? 'cr' : 'ca'}">${isCredit ? 'آجل' : 'نقدي'}</span>
             </div>
             <b>${fmt(inv.total)}</b>
           </div>
           <div class="row between">
-            <small class="profit">صافي الربح: ${fmt(profit)}</small>
             <small class="muted">${esc(invDateText(inv))}</small>
+            <small class="profit">صافي الربح: ${fmt(profit)}</small>
           </div>
-          <div class="items">${inv.items.map(i => `${esc(i.name)} (${num(i.qty)} ${esc(i.unit)})`).join(' • ')}</div>
+          <div class="inv-items-box">${inv.items.map(i => `${esc(i.name)} (${num(i.qty)} ${esc(i.unit)})`).join(' • ')}</div>
           <div class="row end">
+            <button class="btn small" data-action="print-invoice" data-id="${esc(inv.id)}">🖨 طباعة الوصل</button>
             <button class="btn small danger" data-action="delete-invoice" data-id="${esc(inv.id)}">حذف</button>
-            <button class="btn small" data-action="print-invoice" data-id="${esc(inv.id)}">طباعة الوصل</button>
           </div>
         </div>`;
       }).join('')
