@@ -224,6 +224,8 @@
         <div id="inv-filters" class="inv-filters-row"></div>
       </div>
       <div id="invoices-list" class="list"></div>
+      <h3>سجل العمليات</h3>
+      <div id="audit-list" class="list"></div>
     </div>
   </section>
 
@@ -293,6 +295,16 @@
       <p class="muted">على Android: من قائمة المتصفح ← إضافة إلى الشاشة الرئيسية.</p>
       <p id="app-version" class="muted"></p>
       <p class="muted">على iPhone (Safari): زر المشاركة ← إضافة إلى الشاشة الرئيسية.</p>
+    </div>
+    <div class="card">
+      <h2>المستخدمون والرموز</h2>
+      <p class="muted">عند وجود مستخدمين يُطلب تسجيل الدخول، ويُسجَّل اسم المستخدم مع كل بيع وحذف.</p>
+      <div class="row">
+        <input id="user-name" placeholder="اسم المستخدم">
+        <input id="user-pin" type="password" inputmode="numeric" maxlength="6" placeholder="الرمز (4 أرقام على الأقل)">
+        <button id="add-user-btn" class="btn primary" type="button">إضافة</button>
+      </div>
+      <div id="users-list" class="list"></div>
     </div>
     <div class="card">
       <h2>البيانات</h2>
@@ -424,6 +436,15 @@
 <datalist id="all-customers"></datalist>
 <datalist id="all-phones"></datalist>
 <div id="print-area"></div>
+<div id="login-modal" class="modal hidden">
+  <div class="dialog">
+    <h2>تسجيل الدخول</h2>
+    <label>المستخدم<select id="login-user"></select></label>
+    <label>الرمز<input id="login-pin" type="password" inputmode="numeric" maxlength="6"></label>
+    <p id="login-error" class="bad"></p>
+    <button id="login-btn" class="btn primary" type="button">دخول</button>
+  </div>
+</div>
 <div id="update-banner" class="update-banner hidden">
   <span>يتوفر تحديث جديد للتطبيق</span>
   <button id="update-btn" class="btn primary small" type="button">تحديث الآن</button>

@@ -64,6 +64,8 @@ function normalize(p) {
     payments: arr(p.payments),
     receipt: p.receipt || null,
     customers: arr(p.customers),
+    users: arr(p.users),
+    log: arr(p.log),
   };
 }
 
@@ -123,6 +125,7 @@ function showTab(name) {
     renderReceiptEditor();
     renderAppVersion();
     renderBackupStatus();
+    renderUsers();
   }
 }
 
@@ -422,6 +425,8 @@ function checkout(printAfter = false) {
     if (phone) rec.phone = phone;
     if (address) rec.address = address;
   }
+  inv.cashier = currentUser?.name || '';
+  logAction('بيع', `${inv.id} — ${fmt(inv.total)}`);
   state.invoices.unshift(inv);
   cart = [];
   $('discount').value = 0;
@@ -1084,6 +1089,7 @@ function deleteProduct(id) {
   if (!p) return;
   if (!confirm(`حذف المادة "${p.name}"؟ (الفواتير القديمة تبقى محفوظة)`)) return;
   state.products = state.products.filter(x => x.id !== id);
+  logAction('حذف مادة', p.name);
   cart = cart.filter(c => c.productId !== id);
   save();
   renderAll();
@@ -1411,6 +1417,7 @@ function renderInvoices() {
         </div>`;
       }).join('')
     : '<p class="empty">لا توجد فواتير مطابقة</p>';
+  renderAudit();
 }
 
 // إرسال تفاصيل الفاتورة عبر واتساب، وإن وُجد رقم العميل يُرسل إليه مباشرة
@@ -1445,6 +1452,7 @@ function deleteInvoice(id) {
     if (p) p.stock = num(p.stock) + num(i.qty);
   });
   state.invoices = state.invoices.filter(x => x.id !== id);
+  logAction('حذف فاتورة', id);
   save();
   renderAll();
   toast('تم حذف الفاتورة وإعادة الكميات للمخزون');
@@ -2516,6 +2524,7 @@ document.addEventListener('click', e => {
       invLog.filter = el.dataset.filter;
       return renderInvoices();
     case 'delete-invoice': return deleteInvoice(id);
+    case 'delete-user': return deleteUser(id);
     case 'whatsapp-invoice': return whatsappInvoice(id);
     case 'print-invoice': {
       const inv = state.invoices.find(i => i.id === id);
@@ -2696,6 +2705,9 @@ function bindEvents() {
   $('purchase-btn').addEventListener('click', exportPurchaseList);
   $('labels-btn').addEventListener('click', printProductLabels);
   $('pick-dir-btn').addEventListener('click', pickExportFolder);
+  $('login-btn').addEventListener('click', doLogin);
+  $('login-pin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  $('add-user-btn').addEventListener('click', addUser);
   $('grant-dir-btn').addEventListener('click', grantExportDir);
   $('inv-log-search').addEventListener('input', e => {
     invLog.search = e.target.value;
@@ -2774,12 +2786,75 @@ function bindEvents() {
   window.addEventListener('appinstalled', () => $('install-btn').classList.add('hidden'));
 }
 
+/* ================= المستخدمون وسجل العمليات ================= */
+let currentUser = null;
+
+function logAction(action, detail) {
+  state.log = [{ at: new Date().toISOString(), user: currentUser?.name || 'غير مسجل', action, detail }, ...(state.log || [])].slice(0, 300);
+}
+
+function showLogin() {
+  if (!state.users.length) return;
+  $('login-user').innerHTML = state.users.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('');
+  $('login-pin').value = '';
+  $('login-error').textContent = '';
+  openModal('login-modal');
+  $('login-pin').focus();
+}
+
+function doLogin() {
+  const user = state.users.find(u => u.id === $('login-user').value);
+  if (!user || user.pin !== $('login-pin').value.trim()) {
+    $('login-error').textContent = 'الرمز غير صحيح';
+    return;
+  }
+  currentUser = user;
+  closeModal('login-modal');
+  toast(`مرحباً ${user.name}`);
+}
+
+function addUser() {
+  const name = $('user-name').value.trim();
+  const pin = $('user-pin').value.trim();
+  if (!name) return toast('أدخل اسم المستخدم', 'error');
+  if (pin.length < 4 || !/^\d+$/.test(pin)) return toast('الرمز يجب أن يكون 4 أرقام على الأقل', 'error');
+  state.users.push({ id: uid('U'), name, pin });
+  save();
+  $('user-name').value = '';
+  $('user-pin').value = '';
+  renderUsers();
+  toast('تمت إضافة المستخدم');
+}
+
+function deleteUser(id) {
+  if (!confirm('حذف هذا المستخدم؟')) return;
+  state.users = state.users.filter(u => u.id !== id);
+  if (currentUser?.id === id) currentUser = null;
+  save();
+  renderUsers();
+}
+
+function renderUsers() {
+  $('users-list').innerHTML = state.users.length
+    ? state.users.map(u => `
+        <div class="kv"><span>${esc(u.name)}</span>
+          <button class="btn small danger" data-action="delete-user" data-id="${esc(u.id)}">حذف</button></div>`).join('')
+    : '<p class="empty">لا يوجد مستخدمون — البيع مفتوح بدون تسجيل دخول</p>';
+}
+
+function renderAudit() {
+  $('audit-list').innerHTML = (state.log || []).slice(0, 30).map(l => `
+    <div class="kv"><span>${esc(fmtDate(l.at))} — ${esc(l.user)}</span><b>${esc(l.action)}: ${esc(l.detail)}</b></div>`).join('')
+    || '<p class="empty">لا توجد عمليات مسجلة</p>';
+}
+
 /* ================= التشغيل ================= */
 bindEvents();
 updateModeUI();
 $('update-btn').addEventListener('click', applyUpdate);
 initReceiptUI();
 showTab('pos');
+showLogin();
 setTimeout(checkStockAlerts, 800);
 setTimeout(weeklyBackupCheck, 1500);
 
