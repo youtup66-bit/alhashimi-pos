@@ -1088,6 +1088,66 @@ function contractorBalances() {
   return Object.values(map).map(c => ({ ...c, balance: c.billed - c.paid - c.returned }));
 }
 
+// كشف حساب المقاول: الفواتير الآجلة والتسديدات والمرتجعات بالتسلسل مع الرصيد بعد كل حركة
+function contractorRows(name) {
+  const rows = [];
+  state.invoices
+    .filter(i => i.paymentType === 'credit' && i.customerName === name)
+    .forEach(i => rows.push({ at: i.at || '', date: invDateText(i), ref: i.id, kind: 'فاتورة آجلة', debit: num(i.total), credit: 0 }));
+  state.payments
+    .filter(p => p.customer === name)
+    .forEach(p => rows.push({
+      at: p.at || '',
+      date: p.at ? fmtDate(p.at) : '',
+      ref: p.id,
+      kind: p.type === 'return' ? 'مرتجع' : 'تسديد',
+      debit: 0,
+      credit: num(p.amount),
+    }));
+  rows.sort((x, y) => (x.at || '').localeCompare(y.at || ''));
+  let balance = 0;
+  rows.forEach(r => {
+    balance += r.debit - r.credit;
+    r.balance = balance;
+  });
+  return rows;
+}
+
+function printContractorStatement(name) {
+  const rows = contractorRows(name);
+  const billed = rows.reduce((s, r) => s + r.debit, 0);
+  const settled = rows.reduce((s, r) => s + r.credit, 0);
+  const balance = billed - settled;
+  const body = rows.map(r => `
+    <tr>
+      <td>${esc(r.date)}</td><td>${esc(r.kind)}</td><td>${esc(r.ref)}</td>
+      <td>${r.debit ? fmt(r.debit) : '—'}</td><td>${r.credit ? fmt(r.credit) : '—'}</td><td>${fmt(r.balance)}</td>
+    </tr>`).join('');
+  const html = `
+    <div class="fr">
+      <h1>كشف حساب: ${esc(name)}</h1>
+      <p>تاريخ الطباعة: ${new Date().toLocaleDateString('ar-IQ')}</p>
+      <div class="sum">
+        <div>إجمالي الفواتير الآجلة<br><b>${fmt(billed)}</b></div>
+        <div>المسدّد والمرتجعات<br><b>${fmt(settled)}</b></div>
+        <div>الرصيد المستحق<br><b>${fmt(balance)}</b></div>
+        <div>عدد الحركات<br><b>${rows.length}</b></div>
+      </div>
+      <h2>الحركات</h2>
+      <table>
+        <thead><tr><th>التاريخ</th><th>البيان</th><th>المرجع</th><th>مدين (فواتير)</th><th>دائن (تسديد/مرتجع)</th><th>الرصيد</th></tr></thead>
+        <tbody>${body || '<tr><td colspan="6">لا توجد حركات لهذا المقاول</td></tr>'}</tbody>
+      </table>
+    </div>`;
+  $('print-area').innerHTML = html;
+  const style = document.createElement('style');
+  style.textContent = '@page { size: A4 portrait; margin: 8mm; }' + FR_CSS;
+  document.head.appendChild(style);
+  const cleanup = () => { style.remove(); window.removeEventListener('afterprint', cleanup); };
+  window.addEventListener('afterprint', cleanup);
+  setTimeout(() => window.print(), 50);
+}
+
 function renderContractors() {
   const list = contractorBalances().sort((a, b) => b.balance - a.balance);
   $('contractors-list').innerHTML = list.length
@@ -1100,6 +1160,7 @@ function renderContractors() {
           <div class="kv"><span>مرتجعات مخصومة</span><b>${fmt(c.returned)}</b></div>
           <div class="kv big"><span>الرصيد المستحق</span><b class="${c.balance > 0 ? 'warn' : 'good'}">${fmt(c.balance)}</b></div>
           <button class="btn small" data-action="pick-contractor" data-name="${esc(c.name)}">تسديد دفعة</button>
+          <button class="btn small" data-action="contractor-statement" data-name="${esc(c.name)}">كشف حساب</button>
         </div>`).join('')
     : '<p class="empty">لا توجد حسابات آجلة</p>';
 
@@ -2325,6 +2386,7 @@ document.addEventListener('click', e => {
       if (inv) printInvoice(inv);
       return;
     }
+    case 'contractor-statement': return printContractorStatement(name);
     case 'pick-contractor':
       $('pay-customer').value = name;
       $('pay-amount').focus();
