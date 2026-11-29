@@ -1433,7 +1433,7 @@ const FR_CSS = `
   #print-area .fr .sum div { border:1px solid #999; border-radius:4px; padding:5px; }
 `;
 
-function printFullReport(orient) {
+function fullReportHtml() {
   const invoices = state.invoices.filter(inRange);
   const rows = new Map();
   const ensure = (key, name, category) => {
@@ -1491,7 +1491,7 @@ function printFullReport(orient) {
       <td>${fmt(x.sales)}</td><td>${fmt(x.profit)}</td><td>${x.stockQty}</td>
     </tr>`).join('');
 
-  $('print-area').innerHTML = `
+  const html = `
     <div class="fr">
       <h1>الهاشمي للمواد الإنشائية والكهربائية — تقرير المبيعات والأرباح</h1>
       <p>الفترة: ${esc(period)} — تاريخ الطباعة: ${new Date().toLocaleDateString('ar-IQ')}</p>
@@ -1527,7 +1527,24 @@ function printFullReport(orient) {
         <tbody>${catRows || '<tr><td colspan="4">لا توجد بيانات</td></tr>'}</tbody>
       </table>
     </div>`;
+  return html;
+}
 
+// تصدير Excel للتقرير نفسه (يُحفظ في المجلد المختار إن وُجد)
+function exportFullReportExcel() {
+  const wrap = document.createElement('div');
+  wrap.innerHTML = fullReportHtml();
+  downloadXls('تقرير-المبيعات.xls', wrap.querySelector('.fr').innerHTML, 'تقرير المبيعات والأرباح');
+}
+
+// PDF: يفتح نافذة الطباعة، ويختار المستخدم منها "حفظ كـ PDF"
+function exportFullReportPdf() {
+  toast('اختر "حفظ كـ PDF" من نافذة الطباعة', 'info');
+  printFullReport('portrait');
+}
+
+function printFullReport(orient) {
+  $('print-area').innerHTML = fullReportHtml();
   const style = document.createElement('style');
   style.textContent = `@page { size: A4 ${orient}; margin: 8mm; }` + FR_CSS;
   document.head.appendChild(style);
@@ -2312,6 +2329,8 @@ function bindEvents() {
   });
   $('rep-print-portrait').addEventListener('click', () => printFullReport('portrait'));
   $('rep-print-landscape').addEventListener('click', () => printFullReport('landscape'));
+  $('rep-pdf-btn').addEventListener('click', exportFullReportPdf);
+  $('rep-xls-btn').addEventListener('click', exportFullReportExcel);
   $('rep-mode-chips').addEventListener('click', e => {
     const b = e.target.closest('[data-rmode]');
     if (!b) return;
@@ -2384,7 +2403,7 @@ if ('serviceWorker' in navigator) {
 
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('sw.js');
+      const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
       if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg);
       reg.addEventListener('updatefound', () => {
         const worker = reg.installing;
@@ -2394,6 +2413,9 @@ if ('serviceWorker' in navigator) {
       });
       // فحص التحديثات كل ساعة أثناء فتح التطبيق
       setInterval(() => reg.update(), 60 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update();
+      });
     } catch (err) {
       console.error('SW failed', err);
     }
