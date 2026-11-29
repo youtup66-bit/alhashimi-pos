@@ -1340,6 +1340,53 @@ function renderReports() {
   $('rep-outstanding').textContent = fmt(outstanding);
   $('rep-collected').textContent = fmt(collected);
   renderRankings(invoices);
+  renderCloseDay();
+}
+
+/* ===== إغلاق اليوم ===== */
+const dayKey = iso => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+function renderCloseDay() {
+  if (!$('close-day').value) $('close-day').value = dayKey(new Date());
+  const day = $('close-day').value;
+  const same = iso => !!iso && dayKey(iso) === day;
+  const inv = state.invoices.filter(i => same(i.at));
+  const sumOf = list => list.reduce((s, i) => s + num(i.total), 0);
+  const retail = inv.filter(i => (i.mode || 'retail') === 'retail');
+  const wholesale = inv.filter(i => i.mode === 'wholesale');
+  const cashSales = sumOf(inv.filter(i => i.paymentType !== 'credit'));
+  const creditSales = sumOf(inv.filter(i => i.paymentType === 'credit'));
+  const collected = state.payments
+    .filter(p => p.type === 'payment' && same(p.at))
+    .reduce((s, p) => s + num(p.amount), 0);
+  const returns = state.returns.filter(r => same(r.at)).reduce((s, r) => s + num(r.amount), 0);
+  const expected = cashSales + collected - returns;
+
+  $('close-day-stats').innerHTML = [
+    ['فواتير اليوم', inv.length],
+    ['مبيعات المفرد', fmt(sumOf(retail))],
+    ['مبيعات الجملة', fmt(sumOf(wholesale))],
+    ['نقدي', fmt(cashSales)],
+    ['آجل (ذمم)', fmt(creditSales)],
+    ['تسديدات مستلمة', fmt(collected)],
+    ['مرتجعات', fmt(returns)],
+    ['الصندوق المتوقع', fmt(expected)],
+  ].map(([label, value]) => `<div class="card stat"><small>${label}</small><b>${value}</b></div>`).join('');
+
+  const actualRaw = $('close-actual').value;
+  if (actualRaw === '') {
+    $('close-diff').textContent = 'أدخل الصندوق الفعلي لمعرفة الفرق.';
+    return;
+  }
+  const diff = num(actualRaw) - expected;
+  $('close-diff').innerHTML = diff === 0
+    ? '<span class="good">الصندوق مطابق تماماً.</span>'
+    : diff > 0
+      ? `<span class="good">زيادة في الصندوق: ${fmt(diff)}</span>`
+      : `<span class="bad">عجز في الصندوق: ${fmt(-diff)}</span>`;
 }
 
 /* ===== أداء المواد والأقسام في التقارير ===== */
@@ -2467,6 +2514,8 @@ function bindEvents() {
   $('rep-print-landscape').addEventListener('click', () => printFullReport('landscape'));
   $('rep-pdf-btn').addEventListener('click', exportFullReportPdf);
   $('rep-xls-btn').addEventListener('click', exportFullReportExcel);
+  $('close-day').addEventListener('change', renderCloseDay);
+  $('close-actual').addEventListener('input', renderCloseDay);
   $('rep-mode-chips').addEventListener('click', e => {
     const b = e.target.closest('[data-rmode]');
     if (!b) return;

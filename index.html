@@ -228,6 +228,15 @@
       <label>إلى<input id="rep-to" type="date"></label>
       <button id="rep-clear" class="btn ghost">كل الفترات</button>
     </div>
+    <div class="card">
+      <div class="row between">
+        <h2>إغلاق اليوم</h2>
+        <input id="close-day" type="date">
+      </div>
+      <div id="close-day-stats" class="stats"></div>
+      <label>الصندوق الفعلي (المبلغ الذي عدّيته)<input id="close-actual" type="number" min="0" placeholder="مثال: 250000"></label>
+      <p id="close-diff" class="muted"></p>
+    </div>
     <div class="card row">
       <b>🖨 تقرير الطباعة (A4):</b>
       <button id="rep-print-portrait" class="btn" type="button">عمودي</button>
