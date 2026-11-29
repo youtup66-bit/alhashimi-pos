@@ -1416,6 +1416,126 @@ function renderCategories(stats) {
     </div>`).join('');
 }
 
+/* ================= تقرير الطباعة (A4 على عدة صفحات) ================= */
+const FR_CSS = `
+  #print-area .fr { color:#000; font-size:11px; }
+  #print-area .fr h1 { font-size:18px; margin:0 0 2px; }
+  #print-area .fr h2 { font-size:14px; margin:14px 0 6px; }
+  #print-area .fr table { width:100%; border-collapse:collapse; }
+  #print-area .fr th, #print-area .fr td { border:1px solid #999; padding:3px 4px; text-align:center; }
+  #print-area .fr th { background:#e5e7eb; }
+  #print-area .fr thead { display:table-header-group; }
+  #print-area .fr tr { break-inside:avoid; page-break-inside:avoid; }
+  #print-area .fr tbody tr:nth-child(even) td { background:#f8fafc; }
+  #print-area .fr td.name { text-align:right; }
+  #print-area .fr tfoot td { font-weight:700; background:#e5e7eb; }
+  #print-area .fr .sum { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  #print-area .fr .sum div { border:1px solid #999; border-radius:4px; padding:5px; }
+`;
+
+function printFullReport(orient) {
+  const invoices = state.invoices.filter(inRange);
+  const rows = new Map();
+  const ensure = (key, name, category) => {
+    if (!rows.has(key)) rows.set(key, { name, category, r: { qty: 0, sales: 0, profit: 0 }, w: { qty: 0, sales: 0, profit: 0 } });
+    return rows.get(key);
+  };
+  state.products.forEach(p => ensure(p.id, p.name, p.category || 'غير مصنف'));
+  ['retail', 'wholesale'].forEach(mode => {
+    const scoped = invoices.filter(inv => (inv.mode || 'retail') === mode);
+    repProductStats(scoped).forEach(s => {
+      const p = productById(s.key);
+      const e = ensure(s.key, s.name, s.category);
+      e[mode === 'retail' ? 'r' : 'w'] = { qty: s.qty, sales: s.sales, profit: s.profit };
+      if (!p) e.name = s.name;
+    });
+  });
+
+  const list = [...rows.entries()].map(([key, e]) => {
+    const p = productById(key);
+    return {
+      ...e,
+      stockQty: p ? num(p.stock) : 0,
+      sales: e.r.sales + e.w.sales,
+      profit: e.r.profit + e.w.profit,
+    };
+  }).sort((a, b) => b.profit - a.profit);
+
+  const sumOf = (fn) => list.reduce((s, x) => s + fn(x), 0);
+  const totals = {
+    rq: sumOf(x => x.r.qty), rs: sumOf(x => x.r.sales), rp: sumOf(x => x.r.profit),
+    wq: sumOf(x => x.w.qty), ws: sumOf(x => x.w.sales), wp: sumOf(x => x.w.profit),
+    sales: sumOf(x => x.sales), profit: sumOf(x => x.profit),
+    stock: state.products.reduce((s, p) => s + num(p.stock) * num(p.cost), 0),
+  };
+
+  const cats = new Map();
+  list.forEach(x => {
+    const c = cats.get(x.category) || { sales: 0, profit: 0 };
+    c.sales += x.sales; c.profit += x.profit;
+    cats.set(x.category, c);
+  });
+  const catRows = [...cats.entries()].sort((a, b) => b[1].sales - a[1].sales)
+    .map(([name, c]) => `<tr><td class="name">${esc(name)}</td><td>${fmt(c.sales)}</td><td>${fmt(c.profit)}</td>
+      <td>${totals.sales ? (c.sales / totals.sales * 100).toFixed(1) : '0.0'}%</td></tr>`).join('');
+
+  const from = $('rep-from').value;
+  const to = $('rep-to').value;
+  const period = from || to ? `من ${from || '…'} إلى ${to || '…'}` : 'كل الفترات';
+
+  const body = list.map(x => `
+    <tr>
+      <td class="name">${esc(x.name)}</td><td>${esc(x.category)}</td>
+      <td>${num(x.r.qty)}</td><td>${fmt(x.r.sales)}</td><td>${fmt(x.r.profit)}</td>
+      <td>${num(x.w.qty)}</td><td>${fmt(x.w.sales)}</td><td>${fmt(x.w.profit)}</td>
+      <td>${fmt(x.sales)}</td><td>${fmt(x.profit)}</td><td>${x.stockQty}</td>
+    </tr>`).join('');
+
+  $('print-area').innerHTML = `
+    <div class="fr">
+      <h1>الهاشمي للمواد الإنشائية والكهربائية — تقرير المبيعات والأرباح</h1>
+      <p>الفترة: ${esc(period)} — تاريخ الطباعة: ${new Date().toLocaleDateString('ar-IQ')}</p>
+      <div class="sum">
+        <div>إجمالي المبيعات<br><b>${fmt(totals.sales)}</b></div>
+        <div>صافي الأرباح<br><b>${fmt(totals.profit)}</b></div>
+        <div>عدد الفواتير<br><b>${invoices.length}</b></div>
+        <div>قيمة المخزون الحالية<br><b>${fmt(totals.stock)}</b></div>
+        <div>مبيعات المفرد<br><b>${fmt(totals.rs)}</b></div>
+        <div>أرباح المفرد<br><b>${fmt(totals.rp)}</b></div>
+        <div>مبيعات الجملة<br><b>${fmt(totals.ws)}</b></div>
+        <div>أرباح الجملة<br><b>${fmt(totals.wp)}</b></div>
+      </div>
+      <h2>تفاصيل المواد (مرتبة حسب صافي الربح)</h2>
+      <table>
+        <thead>
+          <tr><th rowspan="2">المادة</th><th rowspan="2">القسم</th>
+            <th colspan="3">مفرد</th><th colspan="3">جملة</th>
+            <th colspan="2">المجموع</th><th rowspan="2">المخزون (قطعة)</th></tr>
+          <tr><th>كمية</th><th>مبيع</th><th>ربح</th><th>كمية</th><th>مبيع</th><th>ربح</th><th>مبيع</th><th>ربح</th></tr>
+        </thead>
+        <tbody>${body || '<tr><td colspan="11">لا توجد مواد</td></tr>'}</tbody>
+        <tfoot>
+          <tr><td class="name" colspan="2">الإجمالي</td>
+            <td>${totals.rq}</td><td>${fmt(totals.rs)}</td><td>${fmt(totals.rp)}</td>
+            <td>${totals.wq}</td><td>${fmt(totals.ws)}</td><td>${fmt(totals.wp)}</td>
+            <td>${fmt(totals.sales)}</td><td>${fmt(totals.profit)}</td><td></td></tr>
+        </tfoot>
+      </table>
+      <h2>الأقسام</h2>
+      <table>
+        <thead><tr><th>القسم</th><th>المبيعات</th><th>الأرباح</th><th>نسبة المبيعات</th></tr></thead>
+        <tbody>${catRows || '<tr><td colspan="4">لا توجد بيانات</td></tr>'}</tbody>
+      </table>
+    </div>`;
+
+  const style = document.createElement('style');
+  style.textContent = `@page { size: A4 ${orient}; margin: 8mm; }` + FR_CSS;
+  document.head.appendChild(style);
+  const cleanup = () => { style.remove(); window.removeEventListener('afterprint', cleanup); };
+  window.addEventListener('afterprint', cleanup);
+  setTimeout(() => window.print(), 50);
+}
+
 /* ================= قالب الوصل ================= */
 // مواقع الحقول نسب مئوية من أبعاد الصورة: x من العرض، y من الارتفاع
 const RC_TEXT_FIELDS = [
@@ -2190,6 +2310,8 @@ function bindEvents() {
     repMetric = b.dataset.metric;
     renderReports();
   });
+  $('rep-print-portrait').addEventListener('click', () => printFullReport('portrait'));
+  $('rep-print-landscape').addEventListener('click', () => printFullReport('landscape'));
   $('rep-mode-chips').addEventListener('click', e => {
     const b = e.target.closest('[data-rmode]');
     if (!b) return;
