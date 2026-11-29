@@ -355,7 +355,7 @@ body.wholesale-theme .stock { background: rgba(16, 185, 129, 0.18); }
   /* الوصل لا يتجاوز ارتفاع الصفحة، حتى لا تظهر صفحة فارغة */
   /* كل وصل يُقصّ داخل ارتفاع الصفحة، فلا يفيض شيء إلى صفحة فارغة إضافية */
   html, body { min-height: 0 !important; height: auto !important; }
-  .rc-print { width: min(100%, var(--pw, 100%)); margin: 0 auto; max-height: 265mm; overflow: hidden; break-after: avoid; }
+  .rc-print { width: min(100%, var(--pw, 100%)); margin: 0 auto; max-height: 284mm; overflow: hidden; break-after: avoid; }
 }
 
 /* تحسين للهاتف */
