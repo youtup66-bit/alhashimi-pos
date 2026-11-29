@@ -2522,12 +2522,46 @@ function weeklyBackupCheck() {
   });
 }
 
+// قراءة ملف من داخل ZIP (يدعم النسخ المضغوطة وغير المضغوطة)
+async function readZipEntry(buf, wanted) {
+  const dv = new DataView(buf), bytes = new Uint8Array(buf);
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= 0 && i >= buf.byteLength - 22 - 65557; i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('ليس ملف ZIP صالحاً');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP تالف');
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (name !== wanted) continue;
+    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+    const raw = bytes.subarray(start, start + csize);
+    if (method === 0) return new TextDecoder().decode(raw);
+    if (method === 8 && 'DecompressionStream' in window) {
+      const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(stream).text();
+    }
+    throw new Error('طريقة ضغط غير مدعومة');
+  }
+  throw new Error('ملف البيانات غير موجود داخل ZIP');
+}
+
 async function importBackup(e) {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
   try {
-    const data = JSON.parse(await file.text());
+    const isZip = file.name.toLowerCase().endsWith('.zip');
+    const text = isZip
+      ? await readZipEntry(await file.arrayBuffer(), 'data/alhashimi-data.json')
+      : await file.text();
+    const data = JSON.parse(text);
     if (!Array.isArray(data.products)) throw new Error('invalid');
     if (!confirm('سيتم استبدال البيانات الحالية بمحتوى النسخة. هل تتابع؟')) return;
     state = normalize(data);
