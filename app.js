@@ -1315,7 +1315,30 @@ function inRange(item) {
   return (!from || day >= from) && (!to || day <= to);
 }
 
+let repPreset = 'all';
+function setRepPreset(p) {
+  repPreset = p;
+  const now = new Date();
+  const today = dayKey(now);
+  let from = '';
+  let to = '';
+  if (p === 'day') { from = today; to = today; }
+  else if (p === 'week') {
+    const s = new Date(now);
+    s.setDate(now.getDate() - 6);
+    from = dayKey(s);
+    to = today;
+  } else if (p === 'month') { from = today.slice(0, 8) + '01'; to = today; }
+  if (p !== 'custom') {
+    $('rep-from').value = from;
+    $('rep-to').value = to;
+  }
+  renderReports();
+}
+
 function renderReports() {
+  document.querySelectorAll('#rep-presets [data-preset]').forEach(b =>
+    b.classList.toggle('active', b.dataset.preset === repPreset));
   const invoices = state.invoices.filter(inRange);
   const sales = invoices.reduce((s, i) => s + num(i.total), 0);
   const profit = invoices.reduce((s, i) => s + num(i.profit), 0);
@@ -2503,7 +2526,14 @@ function bindEvents() {
     $(id).addEventListener('change', suggestReturnAmount);
   });
 
-  ['rep-from', 'rep-to'].forEach(id => $(id).addEventListener('change', renderReports));
+  ['rep-from', 'rep-to'].forEach(id => $(id).addEventListener('change', () => {
+    repPreset = 'custom';
+    renderReports();
+  }));
+  $('rep-presets').addEventListener('click', e => {
+    const b = e.target.closest('[data-preset]');
+    if (b) setRepPreset(b.dataset.preset);
+  });
   $('rep-metric-chips').addEventListener('click', e => {
     const b = e.target.closest('[data-metric]');
     if (!b) return;
@@ -2522,11 +2552,7 @@ function bindEvents() {
     repMode = b.dataset.rmode;
     renderReports();
   });
-  $('rep-clear').addEventListener('click', () => {
-    $('rep-from').value = '';
-    $('rep-to').value = '';
-    renderReports();
-  });
+
 
   $('export-btn').addEventListener('click', exportBackup);
   $('import-input').addEventListener('change', importBackup);

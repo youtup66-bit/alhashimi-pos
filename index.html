@@ -223,10 +223,18 @@
 
   <!-- التقارير -->
   <section id="tab-reports" class="tab-content hidden">
-    <div class="card row">
-      <label>من<input id="rep-from" type="date"></label>
-      <label>إلى<input id="rep-to" type="date"></label>
-      <button id="rep-clear" class="btn ghost">كل الفترات</button>
+    <div class="card">
+      <div id="rep-presets" class="inv-filters-row">
+        <button type="button" class="inv-filter-chip" data-preset="day">يوم</button>
+        <button type="button" class="inv-filter-chip" data-preset="week">أسبوع</button>
+        <button type="button" class="inv-filter-chip" data-preset="month">شهر</button>
+        <button type="button" class="inv-filter-chip" data-preset="custom">مخصص</button>
+        <button type="button" class="inv-filter-chip" data-preset="all" id="rep-clear">كل الفترات</button>
+      </div>
+      <div class="row">
+        <label>من<input id="rep-from" type="date"></label>
+        <label>إلى<input id="rep-to" type="date"></label>
+      </div>
     </div>
     <div class="card">
       <div class="row between">
