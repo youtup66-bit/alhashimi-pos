@@ -353,7 +353,8 @@ body.wholesale-theme .stock { background: rgba(16, 185, 129, 0.18); }
   @page { margin: 6mm; }
   .rc-print + .rc-print { break-before: page; }
   /* الوصل لا يتجاوز ارتفاع الصفحة، حتى لا تظهر صفحة فارغة */
-  .rc-print { width: min(100%, var(--pw, 100%)); margin: 0 auto; }
+  /* كل وصل يُقصّ داخل ارتفاع الصفحة، فلا يفيض شيء إلى صفحة فارغة إضافية */
+  .rc-print { width: min(100%, var(--pw, 100%)); margin: 0 auto; max-height: 284mm; overflow: hidden; break-after: avoid; }
 }
 
 /* تحسين للهاتف */
