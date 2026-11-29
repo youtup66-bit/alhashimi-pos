@@ -2035,7 +2035,7 @@ function buildReceiptPages(inv, tpl, ratio) {
         put('paid', RC_NUM(paid)) +
         put('remaining', RC_NUM(remaining))
       : '';
-    html += `<div class="rc-print" style="--fs:${tpl.fontSize}cqw;--ratio:${ratio};--pw:calc(284mm * ${ratio})"><img src="${tpl.image}" alt="">${header}${rows}${totals}</div>`;
+    html += `<div class="rc-print" style="--fs:${tpl.fontSize}cqw;--ratio:${ratio};--pw:calc(265mm * ${ratio})"><img src="${tpl.image}" alt="">${header}${rows}${totals}</div>`;
   }
   return html;
 }
