@@ -1431,6 +1431,20 @@ const FR_CSS = `
   #print-area .fr tfoot td { font-weight:700; background:#e5e7eb; }
   #print-area .fr .sum { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
   #print-area .fr .sum div { border:1px solid #999; border-radius:4px; padding:5px; }
+  #print-area .fr * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  #print-area .fr-bar { break-inside:avoid; page-break-inside:avoid; margin-bottom:6px; }
+  #print-area .fr-bar-line { display:flex; align-items:center; gap:6px; font-size:10px; margin-top:2px; }
+  #print-area .fr-tag { width:40px; text-align:center; border-radius:4px; padding:1px 3px; background:#e5e7eb; }
+  #print-area .fr-track { flex:1; height:8px; background:#eee; border-radius:4px; overflow:hidden; }
+  #print-area .fr-fill { height:100%; }
+  #print-area .fr-fill.retail { background:#0ea5e9; }
+  #print-area .fr-fill.wholesale { background:#16a34a; }
+  #print-area .fr-fill.all { background:#f97316; }
+  #print-area .fr-cat { display:flex; gap:20px; align-items:center; break-inside:avoid; }
+  #print-area .fr-donut { position:relative; width:150px; height:150px; border-radius:50%; flex:0 0 150px; }
+  #print-area .fr-donut::after { content:''; position:absolute; inset:28%; background:#fff; border-radius:50%; }
+  #print-area .fr-legend { font-size:11px; display:grid; gap:6px; }
+  #print-area .fr-dot { display:inline-block; width:10px; height:10px; border-radius:2px; margin-left:6px; }
 `;
 
 function fullReportHtml() {
@@ -1479,6 +1493,50 @@ function fullReportHtml() {
     .map(([name, c]) => `<tr><td class="name">${esc(name)}</td><td>${fmt(c.sales)}</td><td>${fmt(c.profit)}</td>
       <td>${totals.sales ? (c.sales / totals.sales * 100).toFixed(1) : '0.0'}%</td></tr>`).join('');
 
+  // أشرطة أداء المواد بنفس اختيار الشاشة (المعيار ونوع البيع)
+  const isStock = repMetric === 'stock';
+  const modes = isStock ? ['all'] : repMode === 'all' ? ['retail', 'wholesale'] : [repMode];
+  const perMode = new Map();
+  modes.forEach(m => {
+    const scope = m === 'all' ? invoices : invoices.filter(inv => (inv.mode || 'retail') === m);
+    repProductStats(scope).forEach(r => {
+      const e = perMode.get(r.key) || { name: r.name, vals: {} };
+      e.vals[m] = metricValue(r, repMetric);
+      perMode.set(r.key, e);
+    });
+  });
+  const barRows = [...perMode.values()].sort((x, y) =>
+    Math.max(0, ...Object.values(y.vals)) - Math.max(0, ...Object.values(x.vals)));
+  const barTop = Math.max(0, ...barRows.flatMap(r => Object.values(r.vals)));
+  const modeLabel = { retail: 'مفرد', wholesale: 'جملة', all: 'الكل' };
+  const barsHtml = barTop > 0
+    ? barRows.map(r => `
+        <div class="fr-bar"><b>${esc(r.name)}</b>
+          ${modes.map(m => {
+            const v = r.vals[m] || 0;
+            return `<div class="fr-bar-line"><span class="fr-tag">${modeLabel[m]}</span>
+              <div class="fr-track"><div class="fr-fill ${m}" style="width:${(Math.max(0, v) / barTop * 100).toFixed(1)}%"></div></div>
+              <span>${fmtMetric(v, repMetric)}</span></div>`;
+          }).join('')}
+        </div>`).join('')
+    : '<p>لا توجد بيانات لهذه الفترة</p>';
+
+  // المخطط الدائري للأقسام
+  const catList = [...cats.entries()].sort((x, y) => y[1].sales - x[1].sales);
+  const catTotal = catList.reduce((s, [, c]) => s + Math.max(0, c.sales), 0);
+  let acc = 0;
+  const donutStops = catTotal > 0
+    ? catList.map(([, c], i) => {
+        const from = acc;
+        acc += Math.max(0, c.sales) / catTotal * 100;
+        return `${REP_COLORS[i % REP_COLORS.length]} ${from.toFixed(2)}% ${acc.toFixed(2)}%`;
+      }).join(', ')
+    : '#e5e7eb 0% 100%';
+  const catLegend = catList.map(([name, c], i) => `
+    <div><span class="fr-dot" style="background:${REP_COLORS[i % REP_COLORS.length]}"></span><b>${esc(name)}</b>
+      — ${catTotal ? (Math.max(0, c.sales) / catTotal * 100).toFixed(1) : '0.0'}%
+      · المبيعات ${fmt(c.sales)} · الأرباح ${fmt(c.profit)}</div>`).join('');
+
   const from = $('rep-from').value;
   const to = $('rep-to').value;
   const period = from || to ? `من ${from || '…'} إلى ${to || '…'}` : 'كل الفترات';
@@ -1526,6 +1584,13 @@ function fullReportHtml() {
         <thead><tr><th>القسم</th><th>المبيعات</th><th>الأرباح</th><th>نسبة المبيعات</th></tr></thead>
         <tbody>${catRows || '<tr><td colspan="4">لا توجد بيانات</td></tr>'}</tbody>
       </table>
+      <h2>أداء المواد — ${esc((REP_METRICS.find(m => m[0] === repMetric) || [])[1] || '')}${repMode === 'all' ? ' (مفرد وجملة)' : repMode === 'retail' ? ' (مفرد)' : ' (جملة)'}</h2>
+      ${barsHtml}
+      <h2>توزيع المبيعات والأرباح حسب الأقسام</h2>
+      <div class="fr-cat">
+        <div class="fr-donut" style="background:conic-gradient(${donutStops})"></div>
+        <div class="fr-legend">${catLegend || '<div>لا توجد مبيعات لهذه الفترة</div>'}</div>
+      </div>
     </div>`;
   return html;
 }
