@@ -352,6 +352,8 @@ body.wholesale-theme .stock { background: rgba(16, 185, 129, 0.18); }
 @media print {
   @page { margin: 6mm; }
   .rc-print + .rc-print { break-before: page; }
+  /* الوصل لا يتجاوز ارتفاع الصفحة، حتى لا تظهر صفحة فارغة */
+  .rc-print { width: min(100%, var(--pw, 100%)); margin: 0 auto; }
 }
 
 /* تحسين للهاتف */
