@@ -443,8 +443,8 @@ body.wholesale-theme .suggest button:hover { background: #273449; }
 .rc-ghost { text-align: center; overflow: hidden; }
 
 /* التنقل بالسحب: الصفحة تتبع الإصبع، والجداول تبقى قابلة للتمرير الأفقي */
-main { touch-action: pan-y; }
-.table-wrap { touch-action: pan-x pan-y; }
+main { touch-action: pan-y pinch-zoom; }
+.table-wrap { touch-action: pan-x pan-y pinch-zoom; }
 
 /* منع انزياح الصفحة أفقياً أثناء التقليب، حتى لا يتحرك الشريط العلوي مع المحتوى */
 html { overflow-x: hidden; }
@@ -527,4 +527,5 @@ body.wholesale-theme tr.expired td, body.wholesale-theme tr.soon td { background
 
 /* لوحة الكاميرا الثابتة في صفحة البيع */
 .scan-panel { margin-top: 10px; display: grid; gap: 8px; }
-.scan-panel .cam { aspect-ratio: 16 / 7; }
+.scan-panel .cam { height: 140px; aspect-ratio: auto; }
+.camera-box .cam { aspect-ratio: 16 / 10; }
