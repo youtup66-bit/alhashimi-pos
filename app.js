@@ -1404,11 +1404,34 @@ function renderInvoices() {
           <div class="inv-items-box">${inv.items.map(i => `${esc(i.name)} (${num(i.qty)} ${esc(i.unit)})`).join(' • ')}</div>
           <div class="row end">
             <button class="btn small" data-action="print-invoice" data-id="${esc(inv.id)}">🖨 طباعة الوصل</button>
+            <button class="btn small" data-action="whatsapp-invoice" data-id="${esc(inv.id)}">📱 واتساب</button>
             <button class="btn small danger" data-action="delete-invoice" data-id="${esc(inv.id)}">حذف</button>
           </div>
         </div>`;
       }).join('')
     : '<p class="empty">لا توجد فواتير مطابقة</p>';
+}
+
+// إرسال تفاصيل الفاتورة عبر واتساب، وإن وُجد رقم العميل يُرسل إليه مباشرة
+function whatsappInvoice(id) {
+  const inv = state.invoices.find(i => i.id === id);
+  if (!inv) return;
+  const lines = inv.items.map(i =>
+    `- ${i.name} × ${num(i.qty)} = ${fmt(num(i.unitPrice) * num(i.qty))}`);
+  const text = [
+    'الهاشمي للمواد الإنشائية والكهربائية',
+    `فاتورة رقم: ${inv.id}`,
+    `التاريخ: ${invDateText(inv)}`,
+    `العميل: ${inv.customerName}`,
+    ...lines,
+    `الإجمالي: ${fmt(inv.total)}`,
+    `طريقة الدفع: ${inv.paymentType === 'credit' ? 'آجل' : 'نقدي'}`,
+  ].join('\n');
+  // رقم عراقي يبدأ بـ 0 يُحوَّل إلى الصيغة الدولية 964
+  let phone = String(inv.phone || '').replace(/\D/g, '');
+  if (phone.startsWith('0')) phone = '964' + phone.slice(1);
+  const base = phone ? `https://wa.me/${phone}` : 'https://wa.me/';
+  window.open(`${base}?text=${encodeURIComponent(text)}`, '_blank');
 }
 
 // حذف فاتورة مع إعادة كمياتها إلى المخزون
@@ -2473,6 +2496,7 @@ document.addEventListener('click', e => {
       invLog.filter = el.dataset.filter;
       return renderInvoices();
     case 'delete-invoice': return deleteInvoice(id);
+    case 'whatsapp-invoice': return whatsappInvoice(id);
     case 'print-invoice': {
       const inv = state.invoices.find(i => i.id === id);
       if (inv) printInvoice(inv);
